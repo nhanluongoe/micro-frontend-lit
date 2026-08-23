@@ -21,11 +21,23 @@
         margin-top: 1.5rem;
         color: #435069;
       }
+
+      .demo-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 1.5rem 0 0;
+        color: #435069;
+      }
     </style>
   </head>
   <body>
     <main>
       <my-profile></my-profile>
+      <label class="demo-controls">
+        <input id="simulate-failure" type="checkbox" />
+        Simulate backend failure
+      </label>
       <p id="event-log" role="status">Waiting for a profile update request.</p>
     </main>
 
@@ -34,6 +46,7 @@
 
       const profile = document.querySelector('my-profile');
       const eventLog = document.querySelector('#event-log');
+      const simulateFailure = document.querySelector('#simulate-failure');
 
       profile.context = {
         user: {
@@ -44,10 +57,23 @@
         auth: { status: 'authenticated' },
         permissions: ['profile:read', 'profile:update'],
       };
+      profile.updateState = { status: 'idle' };
 
-      document.addEventListener('profile-update-requested', (event) => {
+      document.addEventListener('profile-update-requested', async (event) => {
         const { userId, changes } = event.detail;
         eventLog.textContent = `Shell received an update request for ${userId}: ${changes.name}`;
+        profile.updateState = { status: 'pending' };
+
+        await new Promise((resolve) => setTimeout(resolve, 600));
+
+        if (simulateFailure.checked) {
+          profile.updateState = {
+            status: 'error',
+            error: 'The profile service is unavailable. Please try again.',
+          };
+          eventLog.textContent = 'Shell reported that the update failed.';
+          return;
+        }
 
         // Simulate a successful backend update. The shell remains the source of truth.
         profile.context = {
@@ -57,6 +83,8 @@
             name: changes.name,
           },
         };
+        profile.updateState = { status: 'idle' };
+        eventLog.textContent = `Shell confirmed the new name: ${changes.name}`;
       });
     </script>
   </body>

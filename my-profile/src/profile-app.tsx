@@ -1,13 +1,18 @@
 import { FormEvent, useEffect, useState } from 'react';
 
-import type { ProfileContext } from './contract';
+import type { ProfileContext, ProfileUpdateState } from './contract';
 
 interface ProfileAppProps {
   context: ProfileContext;
+  updateState: ProfileUpdateState;
   onUpdateRequested: (name: string) => void;
 }
 
-export function ProfileApp({ context, onUpdateRequested }: ProfileAppProps) {
+export function ProfileApp({
+  context,
+  updateState,
+  onUpdateRequested,
+}: ProfileAppProps) {
   const [name, setName] = useState(context.user?.name ?? '');
 
   useEffect(() => {
@@ -24,19 +29,25 @@ export function ProfileApp({ context, onUpdateRequested }: ProfileAppProps) {
   }
 
   const canUpdate = context.permissions.includes('profile:update');
+  const isPending = updateState.status === 'pending';
   const normalizedName = name.trim();
   const hasChanged = normalizedName !== context.user.name;
+  const canSubmit = canUpdate && !isPending && Boolean(normalizedName) && hasChanged;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (canUpdate && normalizedName && hasChanged) {
+    if (canSubmit) {
       onUpdateRequested(normalizedName);
     }
   }
 
   return (
-    <section className="profile-card" aria-labelledby="profile-title">
+    <section
+      className="profile-card"
+      aria-busy={isPending}
+      aria-labelledby="profile-title"
+    >
       <h1 id="profile-title">My profile</h1>
 
       <form onSubmit={handleSubmit}>
@@ -45,7 +56,7 @@ export function ProfileApp({ context, onUpdateRequested }: ProfileAppProps) {
           id="profile-name"
           name="name"
           value={name}
-          disabled={!canUpdate}
+          disabled={!canUpdate || isPending}
           onChange={(event) => setName(event.target.value)}
         />
 
@@ -60,13 +71,19 @@ export function ProfileApp({ context, onUpdateRequested }: ProfileAppProps) {
 
         <button
           type="submit"
-          disabled={!canUpdate || !normalizedName || !hasChanged}
+          disabled={!canSubmit}
         >
-          Save name
+          {isPending ? 'Saving…' : 'Save name'}
         </button>
 
         {!canUpdate && (
           <p className="notice">You do not have permission to edit this profile.</p>
+        )}
+
+        {updateState.status === 'error' && (
+          <p className="error" role="alert">
+            {updateState.error}
+          </p>
         )}
       </form>
     </section>

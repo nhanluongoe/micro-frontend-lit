@@ -5,6 +5,7 @@ import {
   PROFILE_UPDATE_REQUESTED,
   type ProfileContext,
   type ProfileUpdateRequestedDetail,
+  type ProfileUpdateState,
 } from './contract';
 import { ProfileApp } from './profile-app';
 
@@ -14,9 +15,12 @@ const anonymousContext: ProfileContext = {
   permissions: [],
 };
 
+const idleUpdateState: ProfileUpdateState = { status: 'idle' };
+
 export class MyProfileElement extends LitElement {
   static properties = {
     context: { attribute: false },
+    updateState: { attribute: false },
   };
 
   static styles = css`
@@ -98,15 +102,24 @@ export class MyProfileElement extends LitElement {
       color: #5d6675;
       font-size: 0.875rem;
     }
+
+    .error {
+      margin: 0.5rem 0 0;
+      color: #b42318;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
   `;
 
   declare context: ProfileContext;
+  declare updateState: ProfileUpdateState;
 
   private reactRoot?: Root;
 
   constructor() {
     super();
     this.context = anonymousContext;
+    this.updateState = idleUpdateState;
   }
 
   connectedCallback() {
@@ -125,7 +138,10 @@ export class MyProfileElement extends LitElement {
   }
 
   protected updated(changedProperties: PropertyValues<this>) {
-    if (changedProperties.has('context')) {
+    if (
+      changedProperties.has('context') ||
+      changedProperties.has('updateState')
+    ) {
       this.renderReactApp();
     }
   }
@@ -151,6 +167,7 @@ export class MyProfileElement extends LitElement {
     this.reactRoot?.render(
       <ProfileApp
         context={this.context}
+        updateState={this.updateState}
         onUpdateRequested={(name) => this.requestProfileUpdate(name)}
       />,
     );

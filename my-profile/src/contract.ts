@@ -19,4 +19,9 @@ export interface ProfileUpdateRequestedDetail {
   };
 }
 
+export type ProfileUpdateState =
+  | { status: 'idle' }
+  | { status: 'pending' }
+  | { status: 'error'; error: string };
+
 export const PROFILE_UPDATE_REQUESTED = 'profile-update-requested' as const;
