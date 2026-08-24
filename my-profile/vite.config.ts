@@ -12,6 +12,7 @@ export default defineConfig(({ command }) => ({
       entry: 'src/main.ts',
       formats: ['es'],
       fileName: () => 'main.js',
+      cssFileName: 'main',
     },
   },
 }));

@@ -25,6 +25,7 @@ function createContext(overrides: Partial<ProfileContext> = {}): ProfileContext 
 async function mountProfile(
   context = createContext(),
   updateState: ProfileUpdateState = { status: 'idle' },
+  stylesheetOutcome: 'load' | 'error' = 'load',
 ) {
   const element = document.createElement('my-profile');
   element.context = context;
@@ -32,6 +33,14 @@ async function mountProfile(
 
   await act(async () => {
     document.body.append(element);
+    await element.updateComplete;
+
+    const stylesheet = shadowQuery<HTMLLinkElement>(
+      element,
+      'link[rel="stylesheet"]',
+    );
+    stylesheet.dispatchEvent(new Event(stylesheetOutcome));
+
     await element.updateComplete;
     await Promise.resolve();
   });
@@ -174,6 +183,21 @@ describe('<my-profile>', () => {
     expect(element.shadowRoot?.querySelector('form')).toBeNull();
   });
 
+  it('reports a stylesheet loading failure without mounting React', async () => {
+    const element = await mountProfile(
+      createContext(),
+      { status: 'idle' },
+      'error',
+    );
+
+    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
+      'Unable to load the profile styles.',
+    );
+    expect(
+      element.shadowRoot?.querySelector('#my-profile-root')?.textContent,
+    ).toBe('');
+  });
+
   it('mounts React again when the custom element is reconnected', async () => {
     const element = await mountProfile();
 
@@ -181,7 +205,9 @@ describe('<my-profile>', () => {
       element.remove();
     });
 
-    expect(element.shadowRoot?.querySelector('#react-root')?.textContent).toBe('');
+    expect(
+      element.shadowRoot?.querySelector('#my-profile-root')?.textContent,
+    ).toBe('');
 
     await act(async () => {
       document.body.append(element);

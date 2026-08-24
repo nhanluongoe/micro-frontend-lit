@@ -1,4 +1,5 @@
 import { MyProfileElement } from './my-profile.element';
+import './main.css';
 
 const tagName = 'my-profile';
 
