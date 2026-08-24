@@ -134,7 +134,7 @@ export class MyProfileElement extends LitElement {
   }
 
   protected render() {
-    return html`<div id="react-root"></div>`;
+    return html`<div id="my-profile-root"></div>`;
   }
 
   protected updated(changedProperties: PropertyValues<this>) {
@@ -153,7 +153,7 @@ export class MyProfileElement extends LitElement {
       return;
     }
 
-    const container = this.renderRoot.querySelector('#react-root');
+    const container = this.renderRoot.querySelector('#my-profile-root');
 
     if (!(container instanceof HTMLElement)) {
       throw new Error('Unable to find the React mount point.');
