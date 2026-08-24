@@ -18,12 +18,12 @@ const anonymousContext: ProfileContext = {
 const idleUpdateState: ProfileUpdateState = { status: 'idle' };
 
 export class MyProfileElement extends LitElement {
-  static properties = {
+  static override properties = {
     context: { attribute: false },
     updateState: { attribute: false },
   };
 
-  static styles = css`
+  static override styles = css`
     :host {
       display: block;
       color: #172033;
@@ -122,22 +122,22 @@ export class MyProfileElement extends LitElement {
     this.updateState = idleUpdateState;
   }
 
-  connectedCallback() {
+  override connectedCallback() {
     super.connectedCallback();
     void this.mountReactWhenReady();
   }
 
-  disconnectedCallback() {
+  override disconnectedCallback() {
     this.reactRoot?.unmount();
     this.reactRoot = undefined;
     super.disconnectedCallback();
   }
 
-  protected render() {
+  protected override render() {
     return html`<div id="my-profile-root"></div>`;
   }
 
-  protected updated(changedProperties: PropertyValues<this>) {
+  protected override updated(changedProperties: PropertyValues<this>) {
     if (
       changedProperties.has('context') ||
       changedProperties.has('updateState')

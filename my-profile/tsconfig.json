@@ -8,6 +8,7 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "strict": true,
+    "noImplicitOverride": true,
     "noEmit": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
