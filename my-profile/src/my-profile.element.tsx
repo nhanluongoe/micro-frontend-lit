@@ -7,6 +7,7 @@ import {
   type ProfileUpdateRequestedDetail,
   type ProfileUpdateState,
 } from './contract';
+import { MICRO_APP_ASSETS } from './micro-app-manifest';
 import { ProfileApp } from './profile-app';
 
 const anonymousContext: ProfileContext = {
@@ -16,7 +17,7 @@ const anonymousContext: ProfileContext = {
 };
 
 const idleUpdateState: ProfileUpdateState = { status: 'idle' };
-const stylesheetFileName = 'main.css';
+const [stylesheetFileName] = MICRO_APP_ASSETS.styles;
 const stylesheetUrl = new URL(stylesheetFileName, import.meta.url).href;
 
 type StylesheetStatus = 'loading' | 'loaded' | 'error';

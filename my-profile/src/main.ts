@@ -1,10 +1,9 @@
 import { MyProfileElement } from './my-profile.element';
+import { MICRO_APP_ELEMENT } from './micro-app-manifest';
 import './main.css';
 
-const tagName = 'my-profile';
-
-if (!customElements.get(tagName)) {
-  customElements.define(tagName, MyProfileElement);
+if (!customElements.get(MICRO_APP_ELEMENT)) {
+  customElements.define(MICRO_APP_ELEMENT, MyProfileElement);
 }
 
 export { MyProfileElement } from './my-profile.element';
