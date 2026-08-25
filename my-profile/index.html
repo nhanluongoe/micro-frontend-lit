@@ -17,75 +17,30 @@
         margin: 0 auto;
       }
 
-      #event-log {
-        margin-top: 1.5rem;
-        color: #435069;
-      }
-
-      .demo-controls {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        margin: 1.5rem 0 0;
-        color: #435069;
-      }
     </style>
   </head>
   <body>
     <main>
       <my-profile></my-profile>
-      <label class="demo-controls">
-        <input id="simulate-failure" type="checkbox" />
-        Simulate backend failure
-      </label>
-      <p id="event-log" role="status">Waiting for a profile update request.</p>
     </main>
 
     <script type="module">
       import './src/main.ts';
 
       const profile = document.querySelector('my-profile');
-      const eventLog = document.querySelector('#event-log');
-      const simulateFailure = document.querySelector('#simulate-failure');
 
-      profile.context = {
-        user: {
-          id: 'user-123',
-          name: 'Jane Doe',
-          email: 'jane@example.com',
+      profile.shellContext = {
+        contractVersion: 1,
+        identity: {
+          user: {
+            id: 'user-123',
+            name: 'Jane Doe',
+            email: 'jane@example.com',
+          },
         },
         auth: { status: 'authenticated' },
-        permissions: ['profile:read', 'profile:update'],
+        permissions: ['profile:read'],
       };
-      profile.updateState = { status: 'idle' };
-
-      document.addEventListener('profile-update-requested', async (event) => {
-        const { userId, changes } = event.detail;
-        eventLog.textContent = `Shell received an update request for ${userId}: ${changes.name}`;
-        profile.updateState = { status: 'pending' };
-
-        await new Promise((resolve) => setTimeout(resolve, 600));
-
-        if (simulateFailure.checked) {
-          profile.updateState = {
-            status: 'error',
-            error: 'The profile service is unavailable. Please try again.',
-          };
-          eventLog.textContent = 'Shell reported that the update failed.';
-          return;
-        }
-
-        // Simulate a successful backend update. The shell remains the source of truth.
-        profile.context = {
-          ...profile.context,
-          user: {
-            ...profile.context.user,
-            name: changes.name,
-          },
-        };
-        profile.updateState = { status: 'idle' };
-        eventLog.textContent = `Shell confirmed the new name: ${changes.name}`;
-      });
     </script>
   </body>
 </html>

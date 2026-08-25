@@ -1,35 +1,36 @@
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-
+import { describe, expect, it } from 'vitest';
 import {
-  PROFILE_UPDATE_REQUESTED,
-  type ProfileContext,
-  type ProfileUpdateRequestedDetail,
-  type ProfileUpdateState,
-} from './contract';
+  SHELL_CONTRACT_VERSION,
+  type ShellContextV1,
+} from '@micro-frontend-lit/micro-app-contract';
+
 import './main';
 
-function createContext(overrides: Partial<ProfileContext> = {}): ProfileContext {
+function createShellContext(
+  overrides: Partial<ShellContextV1> = {},
+): ShellContextV1 {
   return {
-    user: {
-      id: 'user-123',
-      name: 'Jane Doe',
-      email: 'jane@example.com',
+    contractVersion: SHELL_CONTRACT_VERSION,
+    identity: {
+      user: {
+        id: 'user-123',
+        name: 'Jane Doe',
+        email: 'jane@example.com',
+      },
     },
     auth: { status: 'authenticated' },
-    permissions: ['profile:read', 'profile:update'],
+    permissions: ['profile:read'],
     ...overrides,
   };
 }
 
 async function mountProfile(
-  context = createContext(),
-  updateState: ProfileUpdateState = { status: 'idle' },
+  shellContext = createShellContext(),
   stylesheetOutcome: 'load' | 'error' = 'load',
 ) {
   const element = document.createElement('my-profile');
-  element.context = context;
-  element.updateState = updateState;
+  element.shellContext = shellContext;
 
   await act(async () => {
     document.body.append(element);
@@ -48,16 +49,6 @@ async function mountProfile(
   return element;
 }
 
-async function setUpdateState(
-  element: HTMLElementTagNameMap['my-profile'],
-  updateState: ProfileUpdateState,
-) {
-  await act(async () => {
-    element.updateState = updateState;
-    await element.updateComplete;
-  });
-}
-
 function shadowQuery<T extends Element>(
   element: HTMLElementTagNameMap['my-profile'],
   selector: string,
@@ -71,107 +62,41 @@ function shadowQuery<T extends Element>(
   return match;
 }
 
-function changeInput(input: HTMLInputElement, value: string) {
-  const valueSetter = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    'value',
-  )?.set;
-
-  if (!valueSetter) {
-    throw new Error('Unable to find the native input value setter.');
-  }
-
-  valueSetter.call(input, value);
-  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-}
-
 describe('<my-profile>', () => {
-  it('renders shell-provided user data and emits an update intent', async () => {
+  it('renders shell-provided user data as read-only profile details', async () => {
     const element = await mountProfile();
-    const receivedEvents: CustomEvent<ProfileUpdateRequestedDetail>[] = [];
-    const listener = vi.fn((event: Event) => {
-      receivedEvents.push(
-        event as CustomEvent<ProfileUpdateRequestedDetail>,
-      );
-    });
-    document.addEventListener(PROFILE_UPDATE_REQUESTED, listener);
+    const details = shadowQuery<HTMLElement>(element, '.profile-details');
 
-    const nameInput = shadowQuery<HTMLInputElement>(element, '#profile-name');
-    const form = shadowQuery<HTMLFormElement>(element, 'form');
-
-    expect(nameInput.value).toBe('Jane Doe');
-    expect(shadowQuery<HTMLInputElement>(element, '#profile-email').value).toBe(
-      'jane@example.com',
-    );
-
-    await act(async () => {
-      changeInput(nameInput, 'Jane Smith');
-    });
-
-    await act(async () => {
-      form.dispatchEvent(
-        new Event('submit', { bubbles: true, cancelable: true }),
-      );
-    });
-
-    expect(listener).toHaveBeenCalledOnce();
-    expect(receivedEvents[0].detail).toEqual({
-      userId: 'user-123',
-      changes: { name: 'Jane Smith' },
-    });
-    expect(receivedEvents[0].bubbles).toBe(true);
-    expect(receivedEvents[0].composed).toBe(true);
-
-    document.removeEventListener(PROFILE_UPDATE_REQUESTED, listener);
+    expect(details.textContent).toContain('Jane Doe');
+    expect(details.textContent).toContain('jane@example.com');
+    expect(element.shadowRoot?.querySelector('form')).toBeNull();
+    expect(element.shadowRoot?.querySelector('button')).toBeNull();
   });
 
-  it('reflects pending and failed updates while preserving the draft', async () => {
+  it('renders new shell context supplied by the shell', async () => {
     const element = await mountProfile();
-    const nameInput = shadowQuery<HTMLInputElement>(element, '#profile-name');
 
     await act(async () => {
-      changeInput(nameInput, 'Jane Retry');
+      element.shellContext = createShellContext({
+        identity: {
+          user: {
+            id: 'user-123',
+            name: 'Jane Smith',
+            email: 'jane.smith@example.com',
+          },
+        },
+      });
+      await element.updateComplete;
     });
 
-    await setUpdateState(element, { status: 'pending' });
-
-    expect(nameInput.disabled).toBe(true);
-    expect(shadowQuery<HTMLButtonElement>(element, 'button').textContent).toBe(
-      'Saving…',
-    );
-
-    await setUpdateState(element, {
-      status: 'error',
-      error: 'The profile service is unavailable.',
-    });
-
-    expect(nameInput.disabled).toBe(false);
-    expect(nameInput.value).toBe('Jane Retry');
-    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
-      'The profile service is unavailable.',
-    );
-    expect(shadowQuery<HTMLButtonElement>(element, 'button').disabled).toBe(
-      false,
-    );
-  });
-
-  it('disables editing when the shell does not grant update permission', async () => {
-    const element = await mountProfile(
-      createContext({ permissions: ['profile:read'] }),
-    );
-
-    expect(
-      shadowQuery<HTMLInputElement>(element, '#profile-name').disabled,
-    ).toBe(true);
-    expect(shadowQuery<HTMLElement>(element, '.notice').textContent).toContain(
-      'do not have permission',
-    );
+    expect(element.shadowRoot?.textContent).toContain('Jane Smith');
+    expect(element.shadowRoot?.textContent).toContain('jane.smith@example.com');
   });
 
   it('renders the signed-out state supplied by the shell', async () => {
     const element = await mountProfile(
-      createContext({
-        user: null,
+      createShellContext({
+        identity: { user: null },
         auth: { status: 'anonymous' },
         permissions: [],
       }),
@@ -180,15 +105,10 @@ describe('<my-profile>', () => {
     expect(element.shadowRoot?.textContent).toContain(
       'Please sign in to view your profile.',
     );
-    expect(element.shadowRoot?.querySelector('form')).toBeNull();
   });
 
   it('reports a stylesheet loading failure without mounting React', async () => {
-    const element = await mountProfile(
-      createContext(),
-      { status: 'idle' },
-      'error',
-    );
+    const element = await mountProfile(createShellContext(), 'error');
 
     expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
       'Unable to load the profile styles.',
@@ -215,8 +135,6 @@ describe('<my-profile>', () => {
       await Promise.resolve();
     });
 
-    expect(shadowQuery<HTMLInputElement>(element, '#profile-name').value).toBe(
-      'Jane Doe',
-    );
+    expect(element.shadowRoot?.textContent).toContain('Jane Doe');
   });
 });

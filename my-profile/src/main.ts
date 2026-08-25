@@ -7,9 +7,3 @@ if (!customElements.get(MICRO_APP_ELEMENT)) {
 }
 
 export { MyProfileElement } from './my-profile.element';
-export type {
-  ProfileContext,
-  ProfileUpdateRequestedDetail,
-  ProfileUpdateState,
-  ProfileUser,
-} from './contract';

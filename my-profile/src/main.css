@@ -20,66 +20,24 @@ h1 {
   font-size: 1.5rem;
 }
 
-form {
+.profile-details {
   display: grid;
-  gap: 0.625rem;
+  gap: 1rem;
+  margin: 0;
 }
 
-label {
-  margin-top: 0.375rem;
+.profile-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+dt {
+  color: #5d6675;
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-input,
-button {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.625rem;
-  border-radius: 0.5rem;
-  font: inherit;
-}
-
-input {
-  border: 1px solid #aeb8c8;
-  padding: 0.625rem 0.75rem;
-}
-
-input:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 25%);
-  border-color: #2563eb;
-}
-
-input:read-only,
-input:disabled {
-  background: #f3f5f8;
-  color: #5d6675;
-}
-
-button {
-  margin-top: 0.75rem;
-  border: 0;
-  padding: 0.625rem 1rem;
-  background: #2563eb;
-  color: #ffffff;
-  cursor: pointer;
-  font-weight: 700;
-}
-
-button:disabled {
-  background: #aeb8c8;
-  cursor: not-allowed;
-}
-
-.notice {
-  margin: 0.5rem 0 0;
-  color: #5d6675;
-  font-size: 0.875rem;
-}
-
-.error {
-  margin: 0.5rem 0 0;
-  color: #b42318;
-  font-size: 0.875rem;
-  font-weight: 600;
+dd {
+  margin: 0;
+  font-size: 1rem;
 }

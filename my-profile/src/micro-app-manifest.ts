@@ -1,52 +1,46 @@
-import { PROFILE_UPDATE_REQUESTED } from './contract.ts';
-
 export const MICRO_APP_ID = 'my-profile';
 export const MICRO_APP_ELEMENT = 'my-profile';
 export const MICRO_APP_ASSETS = {
   javascript: 'main.js',
   styles: ['main.css'],
 } as const;
+export const MICRO_APP_DEVELOPMENT_ASSETS = {
+  javascript: 'src/development.ts',
+  styles: ['src/main.css'],
+} as const;
 
-export interface MicroAppManifest {
-  manifestVersion: 1;
-  id: string;
-  version: string;
-  element: string;
-  assets: {
-    javascript: `./${string}`;
-    styles: `./${string}`[];
-  };
-  capabilities: {
-    consumes: string[];
-    requests: string[];
-  };
-  contract: {
-    version: 1;
-    properties: string[];
-    events: string[];
-  };
+export interface MicroAppAssetFiles {
+  readonly javascript: string;
+  readonly styles: readonly string[];
 }
 
-export function createMicroAppManifest(version: string): MicroAppManifest {
+export function createMicroAppManifest(
+  version: string,
+  assetFiles: MicroAppAssetFiles = MICRO_APP_ASSETS,
+): MicroAppManifestV1 {
   return {
     manifestVersion: 1,
     id: MICRO_APP_ID,
     version,
     element: MICRO_APP_ELEMENT,
+    shellContract: {
+      name: SHELL_CONTRACT_NAME,
+      version: SHELL_CONTRACT_VERSION,
+    },
     assets: {
-      javascript: `./${MICRO_APP_ASSETS.javascript}`,
-      styles: MICRO_APP_ASSETS.styles.map(
+      javascript: `./${assetFiles.javascript}`,
+      styles: assetFiles.styles.map(
         (fileName): `./${string}` => `./${fileName}`,
       ),
     },
     capabilities: {
-      consumes: ['identity:user', 'auth:status'],
-      requests: ['profile:update'],
-    },
-    contract: {
-      version: 1,
-      properties: ['context', 'updateState'],
-      events: [PROFILE_UPDATE_REQUESTED],
+      consumes: ['identity', 'auth'],
+      requests: [],
     },
   };
 }
+import {
+  SHELL_CONTRACT_NAME,
+  SHELL_CONTRACT_VERSION,
+  type MicroAppManifestV1,
+} from '@micro-frontend-lit/micro-app-contract';

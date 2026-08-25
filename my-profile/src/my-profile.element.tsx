@@ -1,22 +1,20 @@
+import {
+  SHELL_CONTRACT_VERSION,
+  type ShellContextV1,
+} from '@micro-frontend-lit/micro-app-contract';
 import { html, LitElement, type PropertyValues } from 'lit';
 import { createRoot, type Root } from 'react-dom/client';
 
-import {
-  PROFILE_UPDATE_REQUESTED,
-  type ProfileContext,
-  type ProfileUpdateRequestedDetail,
-  type ProfileUpdateState,
-} from './contract';
 import { MICRO_APP_ASSETS } from './micro-app-manifest';
 import { ProfileApp } from './profile-app';
 
-const anonymousContext: ProfileContext = {
-  user: null,
+const anonymousShellContext: ShellContextV1 = {
+  contractVersion: SHELL_CONTRACT_VERSION,
+  identity: { user: null },
   auth: { status: 'anonymous' },
   permissions: [],
 };
 
-const idleUpdateState: ProfileUpdateState = { status: 'idle' };
 const [stylesheetFileName] = MICRO_APP_ASSETS.styles;
 const stylesheetUrl = new URL(stylesheetFileName, import.meta.url).href;
 
@@ -24,21 +22,18 @@ type StylesheetStatus = 'loading' | 'loaded' | 'error';
 
 export class MyProfileElement extends LitElement {
   static override properties = {
-    context: { attribute: false },
-    updateState: { attribute: false },
+    shellContext: { attribute: false },
     stylesheetStatus: { state: true },
   };
 
-  declare context: ProfileContext;
-  declare updateState: ProfileUpdateState;
+  declare shellContext: ShellContextV1;
 
   private reactRoot?: Root;
   declare private stylesheetStatus: StylesheetStatus;
 
   constructor() {
     super();
-    this.context = anonymousContext;
-    this.updateState = idleUpdateState;
+    this.shellContext = anonymousShellContext;
     this.stylesheetStatus = 'loading';
   }
 
@@ -72,10 +67,7 @@ export class MyProfileElement extends LitElement {
   }
 
   protected override updated(changedProperties: PropertyValues<this>) {
-    if (
-      changedProperties.has('context') ||
-      changedProperties.has('updateState')
-    ) {
+    if (changedProperties.has('shellContext')) {
       this.renderReactApp();
     }
   }
@@ -107,41 +99,12 @@ export class MyProfileElement extends LitElement {
   }
 
   private renderReactApp() {
-    this.reactRoot?.render(
-      <ProfileApp
-        context={this.context}
-        updateState={this.updateState}
-        onUpdateRequested={(name) => this.requestProfileUpdate(name)}
-      />,
-    );
-  }
-
-  private requestProfileUpdate(name: string) {
-    if (!this.context.user) {
-      return;
-    }
-
-    const detail: ProfileUpdateRequestedDetail = {
-      userId: this.context.user.id,
-      changes: { name },
-    };
-
-    this.dispatchEvent(
-      new CustomEvent<ProfileUpdateRequestedDetail>(PROFILE_UPDATE_REQUESTED, {
-        detail,
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.reactRoot?.render(<ProfileApp shellContext={this.shellContext} />);
   }
 }
 
 declare global {
   interface HTMLElementTagNameMap {
     'my-profile': MyProfileElement;
-  }
-
-  interface GlobalEventHandlersEventMap {
-    'profile-update-requested': CustomEvent<ProfileUpdateRequestedDetail>;
   }
 }
