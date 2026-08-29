@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { parseMicroAppManifest } from '@micro-frontend-lit/micro-app-contract';
+import { describe, expect, it } from 'vitest';
 
 import { resolveMicroAppAsset } from './micro-app-loader';
 

@@ -11,7 +11,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@micro-frontend-lit/micro-app-contract": "file:../packages/micro-app-contract"
+    "@micro-frontend-lit/micro-app-contract": "file:../packages/micro-app-contract",
+    "@micro-frontend-lit/micro-app-loader": "file:../packages/micro-app-loader"
   },
   "devDependencies": {
     "jsdom": "^30.0.1",

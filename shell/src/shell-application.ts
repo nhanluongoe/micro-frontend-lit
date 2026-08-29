@@ -8,7 +8,7 @@ import {
 import {
   loadMicroApp,
   type LoadedMicroApp,
-} from './platform/micro-app-loader';
+} from '@micro-frontend-lit/micro-app-loader';
 
 const initialUser: ShellUserV1 = {
   id: 'user-123',
