@@ -9,3 +9,10 @@ export {
   parseMicroAppManifest,
   type MicroAppManifestV1,
 } from './manifest.ts';
+export {
+  createMicroAppNavigationRequestEvent,
+  MICRO_APP_NAVIGATION_CAPABILITY,
+  MICRO_APP_NAVIGATION_REQUESTED,
+  parseMicroAppNavigationRequestedDetail,
+  type MicroAppNavigationRequestedDetailV1,
+} from './navigation.ts';
