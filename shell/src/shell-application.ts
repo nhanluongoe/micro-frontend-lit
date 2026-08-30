@@ -1,7 +1,9 @@
 import {
+  MICRO_APP_NAVIGATION_CAPABILITY,
+  MICRO_APP_NAVIGATION_REQUESTED,
   SHELL_CONTRACT_VERSION,
+  parseMicroAppNavigationRequestedDetail,
   type ShellContextV1,
-  type ShellMicroAppElementV1,
   type ShellUserV1,
 } from '@micro-frontend-lit/micro-app-contract';
 
@@ -17,7 +19,7 @@ const initialUser: ShellUserV1 = {
 };
 
 export class ShellApplication {
-  private readonly loadedApps: ShellMicroAppElementV1[] = [];
+  private readonly loadedApps: LoadedMicroApp[] = [];
 
   private readonly microAppHost: HTMLElement;
   private readonly status: HTMLElement;
@@ -94,7 +96,10 @@ export class ShellApplication {
   private mountMicroApp(loadedMicroApp: LoadedMicroApp) {
     const element = loadedMicroApp.element;
     element.shellContext = this.createShellContext();
-    this.loadedApps.push(element);
+    element.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, (event) =>
+      this.handleNavigationRequested(loadedMicroApp, event),
+    );
+    this.loadedApps.push(loadedMicroApp);
 
     const section = document.createElement('section');
     section.className = 'micro-app-card';
@@ -128,7 +133,7 @@ export class ShellApplication {
     const shellContext = this.createShellContext();
 
     for (const microApp of this.loadedApps) {
-      microApp.shellContext = shellContext;
+      microApp.element.shellContext = shellContext;
     }
 
     this.setStatus(
@@ -136,6 +141,45 @@ export class ShellApplication {
         ? 'The shell supplied the authenticated identity to all micro-apps.'
         : 'The shell removed the authenticated identity from all micro-apps.',
     );
+  }
+
+  private handleNavigationRequested(
+    loadedMicroApp: LoadedMicroApp,
+    event: Event,
+  ) {
+    if (
+      !loadedMicroApp.manifest.capabilities.requests.includes(
+        MICRO_APP_NAVIGATION_CAPABILITY,
+      )
+    ) {
+      event.preventDefault();
+      this.setStatus(
+        `${loadedMicroApp.manifest.id} is not allowed to request navigation.`,
+        true,
+      );
+      return;
+    }
+
+    try {
+      const detail = parseMicroAppNavigationRequestedDetail(
+        event instanceof CustomEvent ? event.detail : undefined,
+      );
+
+      window.history.pushState(
+        { requestedBy: loadedMicroApp.manifest.id },
+        '',
+        detail.to,
+      );
+      this.setStatus(
+        `The shell navigated to ${detail.to} at the request of ${loadedMicroApp.manifest.id}.`,
+      );
+    } catch (error) {
+      event.preventDefault();
+      this.setStatus(
+        error instanceof Error ? error.message : String(error),
+        true,
+      );
+    }
   }
 
   private createShellContext(): ShellContextV1 {
