@@ -1,0 +1,24 @@
+import type { MicroAppRoute } from './micro-app-router';
+import { createOptionalRoute } from './util/routes-util';
+
+interface MicroAppEnvironment {
+  readonly VITE_MY_PROFILE_MANIFEST_URL?: string;
+  readonly VITE_PRODUCT_LIST_MANIFEST_URL?: string;
+}
+
+export function createMicroAppRoutes(
+  environment: MicroAppEnvironment,
+): MicroAppRoute[] {
+  return [
+    createOptionalRoute(environment.VITE_PRODUCT_LIST_MANIFEST_URL, {
+      appId: 'product-list',
+      path: '/products',
+      navigationLabel: 'Products',
+    }),
+    createOptionalRoute(environment.VITE_MY_PROFILE_MANIFEST_URL, {
+      appId: 'my-profile',
+      path: '/profile',
+      navigationLabel: 'My profile',
+    }),
+  ].filter((route): route is MicroAppRoute => route !== undefined);
+}

@@ -1,159 +1,287 @@
 import {
   MICRO_APP_NAVIGATION_CAPABILITY,
   MICRO_APP_NAVIGATION_REQUESTED,
-  SHELL_CONTRACT_VERSION,
   parseMicroAppNavigationRequestedDetail,
-  type ShellContextV1,
-  type ShellUserV1,
 } from '@micro-frontend-lit/micro-app-contract';
-
 import {
   loadMicroApp,
   type LoadedMicroApp,
 } from '@micro-frontend-lit/micro-app-loader';
 
-const initialUser: ShellUserV1 = {
-  id: 'user-123',
-  name: 'Jane Doe',
-  email: 'jane@example.com',
-};
+import {
+  matchMicroAppRoute,
+  validateMicroAppRoutes,
+  type MatchedMicroAppRoute,
+  type MicroAppRoute,
+} from './micro-app-router';
+import {
+  assertRouteCompatibility,
+  createLoadErrorCard,
+  createMicroAppCard,
+  createRouteNotFoundMessage,
+  createShellApplicationMarkup,
+  createShellContext,
+  formatLoadedCount,
+  getShellElement,
+  getShellNavigationDestination,
+  renderNavigation,
+  setShellStatus,
+  updateActiveNavigation,
+} from './util/shell-application-util';
+
+interface ShellApplicationOptions {
+  defaultPath?: string;
+}
 
 export class ShellApplication {
-  private readonly loadedApps: LoadedMicroApp[] = [];
+  private readonly loadedApps = new Map<string, LoadedMicroApp>();
+  private readonly pendingApps = new Map<string, Promise<LoadedMicroApp>>();
 
   private readonly microAppHost: HTMLElement;
+  private readonly navigation: HTMLElement;
   private readonly status: HTMLElement;
   private readonly loadedCount: HTMLElement;
   private readonly signedIn: HTMLInputElement;
 
+  private activeApp?: LoadedMicroApp;
+  private activationSequence = 0;
+  private started = false;
+
   constructor(
     private readonly root: HTMLElement,
-    private readonly manifestUrls: readonly string[],
+    private readonly routes: readonly MicroAppRoute[],
+    private readonly options: ShellApplicationOptions = {},
   ) {
-    this.root.innerHTML = `
-      <div class="shell-layout">
-        <header class="shell-header">
-          <div>
-            <p class="eyebrow">Plain TypeScript shell</p>
-            <h1>Commerce platform</h1>
-          </div>
-          <span id="loaded-count" class="version-badge">0 micro-apps loaded</span>
-        </header>
+    validateMicroAppRoutes(routes);
 
-        <section class="shell-controls" aria-labelledby="shell-controls-title">
-          <h2 id="shell-controls-title">Shell context</h2>
-          <label>
-            <input id="signed-in" type="checkbox" checked />
-            Authenticated user
-          </label>
-        </section>
+    this.root.innerHTML = createShellApplicationMarkup();
 
-        <p id="shell-status" class="shell-status" role="status">
-          Loading micro-apps…
-        </p>
-        <main id="micro-app-host" class="micro-app-host"></main>
-      </div>
-    `;
+    this.microAppHost = getShellElement(this.root, 'micro-app-host');
+    this.navigation = getShellElement(this.root, 'shell-navigation');
+    this.status = getShellElement(this.root, 'shell-status');
+    this.loadedCount = getShellElement(this.root, 'loaded-count');
+    this.signedIn = getShellElement<HTMLInputElement>(this.root, 'signed-in');
 
-    this.microAppHost = this.getRequiredElement('micro-app-host');
-    this.status = this.getRequiredElement('shell-status');
-    this.loadedCount = this.getRequiredElement('loaded-count');
-    this.signedIn = this.getRequiredElement<HTMLInputElement>('signed-in');
-
-    this.signedIn.addEventListener('change', () => this.handleAuthChange());
+    renderNavigation(this.navigation, this.routes);
   }
 
-  async start() {
-    if (this.manifestUrls.length === 0) {
-      this.setStatus('No micro-app manifests were configured.', true);
+  async start(): Promise<void> {
+    if (this.started) {
       return;
     }
 
-    const results = await Promise.allSettled(
-      this.manifestUrls.map((manifestUrl) => loadMicroApp(manifestUrl)),
-    );
+    this.started = true;
+    window.addEventListener('popstate', this.handlePopState);
+    this.root.addEventListener('click', this.handleRootClick);
+    this.signedIn.addEventListener('change', this.handleAuthChange);
 
-    results.forEach((result, index) => {
-      if (result.status === 'fulfilled') {
-        this.mountMicroApp(result.value);
-      } else {
-        this.mountLoadError(this.manifestUrls[index], result.reason);
-      }
-    });
+    if (this.routes.length === 0) {
+      setShellStatus(
+        this.status,
+        'No micro-app routes were configured.',
+        true,
+      );
+      return;
+    }
 
-    const failedCount = results.length - this.loadedApps.length;
-    this.loadedCount.textContent = `${this.loadedApps.length} micro-app${
-      this.loadedApps.length === 1 ? '' : 's'
-    } loaded`;
-    this.setStatus(
-      failedCount === 0
-        ? 'All configured micro-apps loaded successfully.'
-        : `${failedCount} micro-app${failedCount === 1 ? '' : 's'} failed to load.`,
-      failedCount > 0,
-    );
+    const defaultPath = this.options.defaultPath;
+
+    if (
+      window.location.pathname === '/' &&
+      defaultPath &&
+      matchMicroAppRoute(
+        this.routes,
+        new URL(defaultPath, window.location.origin),
+      )
+    ) {
+      window.history.replaceState(null, '', defaultPath);
+    }
+
+    await this.activateCurrentRoute();
   }
 
-  private mountMicroApp(loadedMicroApp: LoadedMicroApp) {
-    const element = loadedMicroApp.element;
-    element.shellContext = this.createShellContext();
-    element.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, (event) =>
-      this.handleNavigationRequested(loadedMicroApp, event),
+  stop(): void {
+    if (!this.started) {
+      return;
+    }
+
+    this.started = false;
+    this.activationSequence += 1;
+    window.removeEventListener('popstate', this.handlePopState);
+    this.root.removeEventListener('click', this.handleRootClick);
+    this.signedIn.removeEventListener('change', this.handleAuthChange);
+  }
+
+  private readonly handlePopState = () => {
+    void this.activateCurrentRoute();
+  };
+
+  private readonly handleRootClick = (event: MouseEvent) => {
+    const destination = getShellNavigationDestination(
+      event,
+      window.location.href,
     );
-    this.loadedApps.push(loadedMicroApp);
 
-    const section = document.createElement('section');
-    section.className = 'micro-app-card';
-    section.dataset.microAppId = loadedMicroApp.manifest.id;
+    if (!destination) {
+      return;
+    }
 
-    const metadata = document.createElement('p');
-    metadata.className = 'micro-app-metadata';
-    metadata.textContent = `${loadedMicroApp.manifest.id} v${loadedMicroApp.manifest.version}`;
+    event.preventDefault();
+    this.navigate(
+      `${destination.pathname}${destination.search}${destination.hash}`,
+    );
+  };
 
-    section.append(metadata, element);
-    this.microAppHost.append(section);
-  }
+  private readonly handleAuthChange = () => {
+    const shellContext = createShellContext(this.signedIn.checked);
 
-  private mountLoadError(manifestUrl: string, error: unknown) {
-    const section = document.createElement('section');
-    section.className = 'micro-app-card micro-app-card--error';
-
-    const title = document.createElement('p');
-    title.className = 'load-error';
-    title.setAttribute('role', 'alert');
-    title.textContent = `Unable to load micro-app from ${manifestUrl}`;
-
-    const detail = document.createElement('p');
-    detail.textContent = error instanceof Error ? error.message : String(error);
-
-    section.append(title, detail);
-    this.microAppHost.append(section);
-  }
-
-  private handleAuthChange() {
-    const shellContext = this.createShellContext();
-
-    for (const microApp of this.loadedApps) {
+    for (const microApp of this.loadedApps.values()) {
       microApp.element.shellContext = shellContext;
     }
 
-    this.setStatus(
+    setShellStatus(
+      this.status,
       this.signedIn.checked
-        ? 'The shell supplied the authenticated identity to all micro-apps.'
-        : 'The shell removed the authenticated identity from all micro-apps.',
+        ? 'The shell supplied the authenticated identity to loaded micro-apps.'
+        : 'The shell removed the authenticated identity from loaded micro-apps.',
+    );
+  };
+
+  private navigate(to: string, requestedBy?: string): void {
+    window.history.pushState(requestedBy ? { requestedBy } : null, '', to);
+    void this.activateCurrentRoute(requestedBy);
+  }
+
+  private async activateCurrentRoute(requestedBy?: string): Promise<void> {
+    const activationId = ++this.activationSequence;
+    const url = new URL(window.location.href);
+    const match = matchMicroAppRoute(this.routes, url);
+
+    this.activeApp = undefined;
+    this.microAppHost.replaceChildren();
+    updateActiveNavigation(this.navigation, match);
+
+    if (!match) {
+      this.mountRouteNotFound(url.pathname);
+      return;
+    }
+
+    setShellStatus(this.status, `Loading ${match.route.appId}…`);
+
+    try {
+      const loadedMicroApp = await this.getOrLoadMicroApp(match.route);
+
+      if (activationId !== this.activationSequence || !this.started) {
+        return;
+      }
+
+      this.mountMicroApp(loadedMicroApp, match);
+      setShellStatus(
+        this.status,
+        requestedBy
+          ? `Showing ${loadedMicroApp.manifest.id} at ${url.pathname}, requested by ${requestedBy}.`
+          : `Showing ${loadedMicroApp.manifest.id} at ${url.pathname}.`,
+      );
+    } catch (error) {
+      if (activationId !== this.activationSequence || !this.started) {
+        return;
+      }
+
+      this.mountLoadError(match.route, error);
+    }
+  }
+
+  private async getOrLoadMicroApp(
+    route: MicroAppRoute,
+  ): Promise<LoadedMicroApp> {
+    const loadedMicroApp = this.loadedApps.get(route.appId);
+
+    if (loadedMicroApp) {
+      assertRouteCompatibility(route, loadedMicroApp);
+      return loadedMicroApp;
+    }
+
+    const pendingMicroApp = this.pendingApps.get(route.appId);
+
+    if (pendingMicroApp) {
+      const pendingResult = await pendingMicroApp;
+      assertRouteCompatibility(route, pendingResult);
+      return pendingResult;
+    }
+
+    const load = loadMicroApp(route.manifestUrl, {
+      validateManifest: (manifest) =>
+        assertRouteCompatibility(route, { manifest }),
+    })
+      .then((microApp) => {
+        microApp.element.addEventListener(
+          MICRO_APP_NAVIGATION_REQUESTED,
+          (event) => this.handleNavigationRequested(microApp, event),
+        );
+        this.loadedApps.set(route.appId, microApp);
+        this.loadedCount.textContent = formatLoadedCount(this.loadedApps.size);
+        return microApp;
+      })
+      .finally(() => {
+        this.pendingApps.delete(route.appId);
+      });
+
+    this.pendingApps.set(route.appId, load);
+    return load;
+  }
+
+  private mountMicroApp(
+    loadedMicroApp: LoadedMicroApp,
+    match: MatchedMicroAppRoute,
+  ): void {
+    const element = loadedMicroApp.element;
+    element.shellContext = createShellContext(this.signedIn.checked);
+    element.appData = match.route.createAppData?.({
+      params: match.params,
+      url: match.url,
+    });
+
+    this.microAppHost.append(createMicroAppCard(loadedMicroApp));
+    this.activeApp = loadedMicroApp;
+  }
+
+  private mountRouteNotFound(pathname: string): void {
+    const message = createRouteNotFoundMessage(pathname);
+    this.microAppHost.append(message);
+    setShellStatus(this.status, message.textContent ?? '', true);
+  }
+
+  private mountLoadError(route: MicroAppRoute, error: unknown): void {
+    this.microAppHost.append(createLoadErrorCard(route, error));
+    setShellStatus(
+      this.status,
+      `Unable to activate ${route.appId}.`,
+      true,
     );
   }
 
   private handleNavigationRequested(
     loadedMicroApp: LoadedMicroApp,
     event: Event,
-  ) {
+  ): void {
+    if (loadedMicroApp !== this.activeApp) {
+      event.preventDefault();
+      setShellStatus(
+        this.status,
+        `${loadedMicroApp.manifest.id} cannot navigate while inactive.`,
+        true,
+      );
+      return;
+    }
+
     if (
       !loadedMicroApp.manifest.capabilities.requests.includes(
         MICRO_APP_NAVIGATION_CAPABILITY,
       )
     ) {
       event.preventDefault();
-      this.setStatus(
+      setShellStatus(
+        this.status,
         `${loadedMicroApp.manifest.id} is not allowed to request navigation.`,
         true,
       );
@@ -164,51 +292,15 @@ export class ShellApplication {
       const detail = parseMicroAppNavigationRequestedDetail(
         event instanceof CustomEvent ? event.detail : undefined,
       );
-
-      window.history.pushState(
-        { requestedBy: loadedMicroApp.manifest.id },
-        '',
-        detail.to,
-      );
-      this.setStatus(
-        `The shell navigated to ${detail.to} at the request of ${loadedMicroApp.manifest.id}.`,
-      );
+      this.navigate(detail.to, loadedMicroApp.manifest.id);
     } catch (error) {
       event.preventDefault();
-      this.setStatus(
+      setShellStatus(
+        this.status,
         error instanceof Error ? error.message : String(error),
         true,
       );
     }
   }
 
-  private createShellContext(): ShellContextV1 {
-    const authenticated = this.signedIn.checked;
-
-    return {
-      contractVersion: SHELL_CONTRACT_VERSION,
-      identity: {
-        user: authenticated ? { ...initialUser } : null,
-      },
-      auth: {
-        status: authenticated ? 'authenticated' : 'anonymous',
-      },
-      permissions: [],
-    };
-  }
-
-  private setStatus(message: string, isError = false) {
-    this.status.textContent = message;
-    this.status.classList.toggle('shell-status--error', isError);
-  }
-
-  private getRequiredElement<T extends HTMLElement = HTMLElement>(id: string) {
-    const element = this.root.querySelector<T>(`#${id}`);
-
-    if (!element) {
-      throw new Error(`Unable to find shell element #${id}.`);
-    }
-
-    return element;
-  }
 }

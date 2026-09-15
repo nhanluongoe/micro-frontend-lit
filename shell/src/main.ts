@@ -1,19 +1,17 @@
 import './styles.css';
 
+import { createMicroAppRoutes } from './micro-app-routes';
 import { ShellApplication } from './shell-application';
+import { getRequiredElement } from './util/dom-util';
 
-const root = document.querySelector<HTMLElement>('#app');
+const root = getRequiredElement<HTMLElement>(
+  document,
+  '#app',
+  'Unable to find the shell root.',
+);
 
-if (!root) {
-  throw new Error('Unable to find the shell root.');
-}
-
-const configuredManifestUrls: string =
-  import.meta.env.VITE_MICRO_APP_MANIFEST_URLS ?? '';
-const manifestUrls = configuredManifestUrls
-  .split(',')
-  .map((manifestUrl) => manifestUrl.trim())
-  .filter(Boolean);
-
-const application = new ShellApplication(root, manifestUrls);
+const routes = createMicroAppRoutes(import.meta.env);
+const application = new ShellApplication(root, routes, {
+  defaultPath: '/products',
+});
 void application.start();

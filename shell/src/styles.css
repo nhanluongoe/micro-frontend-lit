@@ -14,7 +14,8 @@ body {
 }
 
 button,
-input {
+input,
+a {
   font: inherit;
 }
 
@@ -60,6 +61,35 @@ h1 {
   color: #435069;
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+.shell-navigation {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.shell-navigation a {
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  color: #435069;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.shell-navigation a:hover {
+  background: rgb(255 255 255 / 65%);
+}
+
+.shell-navigation a:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 25%);
+  outline-offset: 2px;
+}
+
+.shell-navigation a[aria-current='page'] {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 0 0 1px #dbe1ea;
 }
 
 .shell-controls {
@@ -112,6 +142,16 @@ h1 {
 
 .micro-app-card--error {
   border-color: #f3b7b2;
+}
+
+.route-message {
+  margin: 0;
+  border: 1px dashed #c9d2e1;
+  border-radius: 0.75rem;
+  padding: 2rem;
+  background: rgb(255 255 255 / 45%);
+  color: #5d6675;
+  text-align: center;
 }
 
 .micro-app-metadata {
