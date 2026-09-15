@@ -3,6 +3,7 @@ import { createOptionalRoute } from './util/routes-util';
 
 interface MicroAppEnvironment {
   readonly VITE_MY_PROFILE_MANIFEST_URL?: string;
+  readonly VITE_PRODUCT_DETAILS_MANIFEST_URL?: string;
   readonly VITE_PRODUCT_LIST_MANIFEST_URL?: string;
 }
 
@@ -14,6 +15,13 @@ export function createMicroAppRoutes(
       appId: 'product-list',
       path: '/products',
       navigationLabel: 'Products',
+    }),
+    createOptionalRoute(environment.VITE_PRODUCT_DETAILS_MANIFEST_URL, {
+      appId: 'product-details',
+      path: '/products/:productId',
+      createAppData: ({ params }) => ({
+        productId: params.productId,
+      }),
     }),
     createOptionalRoute(environment.VITE_MY_PROFILE_MANIFEST_URL, {
       appId: 'my-profile',

@@ -8,6 +8,8 @@ describe('shell micro-app routes', () => {
       createMicroAppRoutes({
         VITE_PRODUCT_LIST_MANIFEST_URL:
           ' https://cdn.example.com/product-list/manifest.json ',
+        VITE_PRODUCT_DETAILS_MANIFEST_URL:
+          'https://cdn.example.com/product-details/manifest.json',
         VITE_MY_PROFILE_MANIFEST_URL:
           'https://cdn.example.com/my-profile/manifest.json',
       }),
@@ -19,12 +21,30 @@ describe('shell micro-app routes', () => {
         navigationLabel: 'Products',
       },
       {
+        appId: 'product-details',
+        path: '/products/:productId',
+        manifestUrl: 'https://cdn.example.com/product-details/manifest.json',
+        createAppData: expect.any(Function),
+      },
+      {
         appId: 'my-profile',
         path: '/profile',
         manifestUrl: 'https://cdn.example.com/my-profile/manifest.json',
         navigationLabel: 'My profile',
       },
     ]);
+
+    const productDetailsRoute = createMicroAppRoutes({
+      VITE_PRODUCT_DETAILS_MANIFEST_URL:
+        'https://cdn.example.com/product-details/manifest.json',
+    })[0];
+
+    expect(
+      productDetailsRoute.createAppData?.({
+        params: { productId: 'headphones-001' },
+        url: new URL('https://shell.example.com/products/headphones-001'),
+      }),
+    ).toEqual({ productId: 'headphones-001' });
   });
 
   it('omits routes without a configured manifest URL', () => {
