@@ -38,6 +38,7 @@ export function resolveMicroAppAsset(
 ): string {
   const assetUrl = new URL(assetPath, manifestUrl);
 
+  // Reject non-network protocols before an asset reaches dynamic import or the DOM.
   if (assetUrl.protocol !== 'http:' && assetUrl.protocol !== 'https:') {
     throw new Error(
       `Unsupported micro-app asset protocol: ${assetUrl.protocol}`,
@@ -98,6 +99,7 @@ export async function loadMicroApp(
   const manifest = parseMicroAppManifest(await response.json());
   options.validateManifest?.(manifest);
 
+  // Use the final response URL so relative assets survive redirects and nested paths.
   const manifestUrl = response.url || requestedManifestUrl;
   const assets = {
     javascript: resolveMicroAppAsset(
@@ -109,13 +111,16 @@ export async function loadMicroApp(
     ),
   };
 
+  // The remote module must register the manifest element with customElements.define().
   await importModule(assets.javascript);
+  // Wait for registration so creation returns the upgraded custom-element class.
   await waitForCustomElement(registry, manifest.element, timeoutMs);
 
   return {
     manifest,
     manifestUrl,
     assets,
+    // Create only after registration so the shell receives the upgraded instance.
     element: document.createElement(
       manifest.element,
     ) as ShellMicroAppElementV1,

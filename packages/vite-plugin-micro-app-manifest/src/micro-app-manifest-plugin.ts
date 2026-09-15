@@ -13,6 +13,7 @@ export interface MicroAppManifestPluginOptions {
 }
 
 function validateFileName(fileName: string): string {
+  // Reject traversal and absolute paths so the manifest stays in its output namespace.
   const segments = fileName.split('/');
   const hasInvalidSegment = segments.some(
     (segment) =>
@@ -51,6 +52,7 @@ export function microAppManifestPlugin(
 
   return {
     name: 'micro-app-manifest',
+    // Development serves a source-oriented manifest without emitting a build asset.
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const pathname = request.url?.split('?', 1)[0];
@@ -66,6 +68,7 @@ export function microAppManifestPlugin(
         response.end(developmentSource);
       });
     },
+    // Production emits the bundle-oriented manifest beside the built assets.
     generateBundle() {
       this.emitFile({
         type: 'asset',

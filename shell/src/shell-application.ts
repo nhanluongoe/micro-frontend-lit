@@ -34,6 +34,7 @@ interface ShellApplicationOptions {
 }
 
 export class ShellApplication {
+  // Cache resolved apps and share in-flight loads across rapid route changes.
   private readonly loadedApps = new Map<string, LoadedMicroApp>();
   private readonly pendingApps = new Map<string, Promise<LoadedMicroApp>>();
 
@@ -153,6 +154,7 @@ export class ShellApplication {
   }
 
   private async activateCurrentRoute(requestedBy?: string): Promise<void> {
+    // Each activation invalidates older async work so a stale app cannot mount.
     const activationId = ++this.activationSequence;
     const url = new URL(window.location.href);
     const match = matchMicroAppRoute(this.routes, url);
@@ -223,6 +225,7 @@ export class ShellApplication {
         return microApp;
       })
       .finally(() => {
+        // Clear in-flight state after success or failure so later attempts can retry.
         this.pendingApps.delete(route.appId);
       });
 
@@ -235,12 +238,14 @@ export class ShellApplication {
     match: MatchedMicroAppRoute,
   ): void {
     const element = loadedMicroApp.element;
+    // Supply shell and route data before connection so the first render has complete inputs.
     element.shellContext = createShellContext(this.signedIn.checked);
     element.appData = match.route.createAppData?.({
       params: match.params,
       url: match.url,
     });
 
+    // Connecting the card triggers the micro-app's connectedCallback and Lit rendering.
     this.microAppHost.append(createMicroAppCard(loadedMicroApp));
     this.activeApp = loadedMicroApp;
   }
@@ -264,6 +269,7 @@ export class ShellApplication {
     loadedMicroApp: LoadedMicroApp,
     event: Event,
   ): void {
+    // Only the active app with a declared capability may change shell history.
     if (loadedMicroApp !== this.activeApp) {
       event.preventDefault();
       setShellStatus(

@@ -65,6 +65,7 @@ export function validateMicroAppRoutes(
 
     manifestUrlsByAppId.set(route.appId, route.manifestUrl);
 
+    // Collapse parameter names into one route shape so equivalent patterns cannot coexist.
     const parameterNames = new Set<string>();
     const routeShape: string[] = [];
 
@@ -126,6 +127,7 @@ export function matchMicroAppRoute(
       continue;
     }
 
+    // A null prototype prevents parameter names from colliding with Object properties.
     const params: Record<string, string> = Object.create(null);
     let matches = true;
     let staticSegmentCount = 0;
@@ -148,6 +150,7 @@ export function matchMicroAppRoute(
       }
     }
 
+    // Prefer static segments so /products/featured wins over /products/:productId.
     if (
       matches &&
       (!bestMatch || staticSegmentCount > bestMatch.staticSegmentCount)

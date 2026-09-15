@@ -17,6 +17,7 @@ const anonymousShellContext: ShellContextV1 = {
 };
 
 const [stylesheetFileName] = MICRO_APP_ASSETS.styles;
+// Resolve CSS from the remote module URL rather than the shell document URL.
 const stylesheetUrl = new URL(stylesheetFileName, import.meta.url).href;
 
 type StylesheetStatus = 'loading' | 'loaded' | 'error';
@@ -41,18 +42,21 @@ export class ProductListElement extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
 
+    // Cached elements reconnect with loaded styles and need a fresh React root.
     if (this.stylesheetStatus === 'loaded') {
       void this.mountReactWhenReady();
     }
   }
 
   override disconnectedCallback() {
+    // Unmount React effects while the cached custom element is disconnected.
     this.reactRoot?.unmount();
     this.reactRoot = undefined;
     super.disconnectedCallback();
   }
 
   protected override render() {
+    // Load CSS inside the shadow root before mounting React to avoid unstyled content.
     return html`
       <link
         rel="stylesheet"
@@ -68,6 +72,7 @@ export class ProductListElement extends LitElement {
   }
 
   private async mountReactWhenReady() {
+    // Wait for Lit to create the shadow-root container before React attaches to it.
     await this.updateComplete;
 
     if (!this.isConnected || this.reactRoot) {

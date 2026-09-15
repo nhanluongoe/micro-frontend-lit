@@ -51,6 +51,7 @@ function expectStringArray(value: unknown, path: string): string[] {
 }
 
 export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
+  // Treat remotely fetched manifests as untrusted input and retain only validated fields.
   const manifest = expectRecord(value, 'root');
 
   if (manifest.manifestVersion !== 1) {

@@ -62,6 +62,7 @@ export function getShellNavigationDestination(
   event: MouseEvent,
   currentUrl: string,
 ): URL | undefined {
+  // Preserve native behavior for modified and non-primary link clicks.
   if (
     event.defaultPrevented ||
     event.button !== 0 ||
@@ -83,6 +84,7 @@ export function getShellNavigationDestination(
   }
 
   const destination = new URL(anchor.href, currentUrl);
+  // Leave external destinations to the browser instead of routing them through the shell.
   return destination.origin === new URL(currentUrl).origin
     ? destination
     : undefined;
@@ -119,6 +121,7 @@ export function assertRouteCompatibility(
     );
   }
 
+  // Route data crosses the app boundary only when the manifest opts into appData.
   if (
     route.createAppData &&
     !microApp.manifest.capabilities.consumes.includes(
@@ -142,6 +145,7 @@ export function createMicroAppCard(
   metadata.className = 'micro-app-metadata';
   metadata.textContent = `${loadedMicroApp.manifest.id} v${loadedMicroApp.manifest.version}`;
 
+  // Build the card while detached so the shell can connect the complete subtree at once.
   section.append(metadata, loadedMicroApp.element);
   return section;
 }

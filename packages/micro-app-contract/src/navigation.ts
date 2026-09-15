@@ -47,6 +47,7 @@ export function createMicroAppNavigationRequestEvent(
     to,
   });
 
+  // Cross shadow DOM boundaries while allowing the shell to reject the request.
   return new CustomEvent(MICRO_APP_NAVIGATION_REQUESTED, {
     detail,
     bubbles: true,
