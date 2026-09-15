@@ -1,5 +1,6 @@
 export const SHELL_CONTRACT_NAME = 'commerce-shell' as const;
 export const SHELL_CONTRACT_VERSION = 1 as const;
+export const MICRO_APP_APP_DATA_CAPABILITY = 'appData' as const;
 
 export interface ShellUserV1 {
   id: string;
@@ -18,6 +19,7 @@ export interface ShellContextV1 {
   permissions: readonly string[];
 }
 
-export interface ShellMicroAppElementV1 extends HTMLElement {
+export interface ShellMicroAppElementV1<TAppData = unknown> extends HTMLElement {
   shellContext: ShellContextV1;
+  appData?: TAppData;
 }

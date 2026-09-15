@@ -11,14 +11,14 @@ type Fetcher = (
 
 type ModuleImporter = (url: string) => Promise<unknown>;
 
-export interface LoadedMicroApp {
+export interface LoadedMicroApp<TAppData = unknown> {
   manifest: MicroAppManifestV1;
   manifestUrl: string;
   assets: {
     javascript: string;
     styles: string[];
   };
-  element: ShellMicroAppElementV1;
+  element: ShellMicroAppElementV1<TAppData>;
 }
 
 export interface LoadMicroAppOptions {
