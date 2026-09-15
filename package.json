@@ -1,0 +1,9 @@
+{
+  "name": "micro-frontend-lit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run develop",
+    "develop": "node ./scripts/develop.mjs"
+  }
+}
