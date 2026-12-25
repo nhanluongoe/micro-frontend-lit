@@ -27,6 +27,16 @@ describe('micro-app manifest platform contract', () => {
     expect(parseMicroAppManifest(validManifest)).toEqual(validManifest);
   });
 
+  it('keeps an optional list of libraries and rejects a malformed one', () => {
+    const manifest = { ...validManifest, builtWith: ['Lit', 'React'] };
+
+    expect(parseMicroAppManifest(manifest)).toEqual(manifest);
+    expect(parseMicroAppManifest(validManifest)).not.toHaveProperty('builtWith');
+    expect(() =>
+      parseMicroAppManifest({ ...validManifest, builtWith: 'React' }),
+    ).toThrow('builtWith must be an array');
+  });
+
   it('rejects unsupported manifest versions and invalid element names', () => {
     expect(() =>
       parseMicroAppManifest({ ...validManifest, manifestVersion: 2 }),

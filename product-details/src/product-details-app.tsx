@@ -2,6 +2,7 @@ import type { ShellContextV1 } from '@micro-frontend-lit/micro-app-contract';
 
 import { useState } from 'react';
 
+import { ProductArt } from './product-art';
 import { findProduct } from './products';
 
 interface ProductDetailsAppProps {
@@ -43,23 +44,31 @@ export function ProductDetailsApp({
       </button>
 
       <div className="product-layout">
-        <div className="product-visual" aria-hidden="true">
-          <span>{product.category}</span>
-        </div>
+        <ProductArt productId={product.id} />
 
         <div className="product-content">
-          <p className="product-category">{product.category}</p>
           <h1 id="product-title">{product.name}</h1>
+          <p className="product-category">{product.category}</p>
           <p className="product-description">{product.description}</p>
-          <p className="product-price">{product.price}</p>
-          <p className="product-inventory">{product.inventory}</p>
-          {/* The key clears the last result when the shell shows another product. */}
-          <AddToCart
-            key={product.id}
-            productName={product.name}
-            isAuthenticated={isAuthenticated}
-            onAdd={() => onAddToCart(product.id)}
-          />
+
+          <div className="product-purchase">
+            <div className="product-offer">
+              <p className="product-price">{product.price}</p>
+              <p className="product-inventory">{product.inventory}</p>
+            </div>
+            {/* The key clears the last result when the shell shows another product. */}
+            <AddToCart
+              key={product.id}
+              productName={product.name}
+              isAuthenticated={isAuthenticated}
+              onAdd={() => onAddToCart(product.id)}
+            />
+            <p className="customer-status" aria-live="polite">
+              {isAuthenticated
+                ? `Signed in as ${shellContext.identity.user?.name ?? 'customer'}.`
+                : 'Browsing as a guest.'}
+            </p>
+          </div>
 
           <h2>Highlights</h2>
           <ul>
@@ -67,12 +76,6 @@ export function ProductDetailsApp({
               <li key={feature}>{feature}</li>
             ))}
           </ul>
-
-          <p className="customer-status" aria-live="polite">
-            {isAuthenticated
-              ? `Signed in as ${shellContext.identity.user?.name ?? 'customer'}.`
-              : 'Browsing as a guest.'}
-          </p>
         </div>
       </div>
     </article>

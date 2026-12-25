@@ -31,6 +31,24 @@ In `product-list`, `product-details` and `my-profile`, Lit provides the custom e
 
 The shell depends only on the custom element, so it treats all of them the same way.
 
+## What the page shows
+
+The shell draws its own architecture around the shop. Colour means ownership: everything blue is the shell, and each micro-app takes the colour of its framework.
+
+- **Route map.** The navigation is one slot per route, with arrows along the path from browsing to ordering. A slot is a dashed outline until its micro-app is first loaded. Then it shows the framework, and whether the app is mounted or kept in memory.
+- **Frame.** The mounted micro-app sits in a coloured frame joined to its slot. The frame gives the framework's icon, then the app's name, version, framework and address.
+- **How it got here.** The real time taken by each step from URL to element. A return visit shows the network steps as "Kept", because the shell reuses the element.
+- **Messages.** Every event a micro-app sends, with the shell's answer, and every property the shell sets. The newest is first, and the last 30 are kept.
+- **What this app gets.** The current `shellContext` and `appData`, and which requests the manifest allows.
+
+Turn off **Architecture view** to see only the shop.
+
+| File in `shell/src/` | What it does |
+| --- | --- |
+| `route-map.ts` | Draws the slots and their states |
+| `shell-inspector.ts` | Draws the timings, messages and permissions |
+| `activation-trace.ts` | Records when each step starts and ends |
+
 ## How a micro-app gets on the page
 
 ```mermaid
@@ -55,7 +73,9 @@ sequenceDiagram
 4. **Mount.** The shell sets the element's properties first and attaches it second, so the first render has its data.
 5. **Reuse.** The shell keeps one element per app. Leaving a route detaches the element, and returning attaches the same one. The React, Vue or Angular tree is unmounted and rebuilt each time, so component state is lost.
 
-If a load fails, the shell shows an error card in place of the app. A failed load is not cached, so visiting the route again retries it. If the user navigates away during a load, the late result is not mounted.
+The loader reports steps 2 and 3 through its `onStage` option, which is where the timings on the page come from.
+
+If a load fails, the shell shows an error card in place of the app, and marks the step that failed. A failed load is not cached, so "Try again" or visiting the route again retries it. If the user navigates away during a load, the late result is not mounted.
 
 ### The manifest
 
@@ -72,6 +92,7 @@ The plugin validates the manifest when Vite starts, so a mistake stops the dev s
   "id": "product-details",
   "version": "0.1.0",
   "element": "product-details",
+  "builtWith": ["Lit", "React"],
   "shellContract": { "name": "commerce-shell", "version": 1 },
   "assets": { "javascript": "./main.js", "styles": ["./main.css"] },
   "capabilities": {
@@ -91,17 +112,31 @@ These capabilities are enforced:
 
 `identity` and `auth` are descriptive only. The shell gives the full context to every micro-app, whatever its manifest says.
 
+`builtWith` is also descriptive, and optional. The shell shows it, and picks the app's colour and icon from it. React, Vue and Angular have both. Anything else gets a neutral colour and no icon.
+
 ### Styles
 
 Each Lit element loads its own stylesheet through a `<link>` in its shadow root, then mounts React once the stylesheet has loaded. The URL is resolved from the module (`import.meta.url`), so it points at the micro-app's server and not the shell's. The loader also resolves `assets.styles` from the manifest, but nothing uses the result.
 
 The Vue and Angular apps have no stylesheet file, so their manifests list none. Their CSS is compiled into the JavaScript, and the framework adds it to the shadow root.
 
+A shadow root keeps the shell's rules out, but CSS custom properties are inherited through it. The shell uses this to share a few design tokens, defined in `shell/src/styles.css`:
+
+| Token | Use |
+| --- | --- |
+| `--shell-font-sans`, `--shell-font-mono` | Typefaces |
+| `--shell-ink`, `--shell-ink-muted` | Text |
+| `--shell-line` | Borders |
+| `--shell-danger` | Errors |
+| `--shell-radius` | Corners |
+
+Each micro-app reads the ones it needs in its `:host` rule, with a fallback for running without the shell. Its accent colours are its own.
+
 ## Routing
 
 Routes are defined in `shell/src/micro-app-routes.ts`:
 
-| Path | Micro-app | In the navigation bar |
+| Path | Micro-app | Link in the route map |
 | --- | --- | --- |
 | `/products` | `product-list` | Yes |
 | `/products/:productId` | `product-details` | No |
@@ -112,6 +147,8 @@ Routes are defined in `shell/src/micro-app-routes.ts`:
 - `/` redirects to `/products` when that route is configured.
 - Static segments win over parameters, so `/products/featured` would beat `/products/:productId`.
 - Invalid, duplicate and ambiguous routes throw an error when the shell starts.
+- `navigationLabel` makes the route a link. `mapLabel` names a route without one, and `inPurchaseFlow` draws the arrows between steps.
+- Opening the current URL again adds no history entry.
 - A route can pass data to its micro-app with `createAppData`. The product details route uses it to pass `{ productId }`. The micro-app receives this as `appData` and validates it, because it comes from outside.
 
 ## Shared sign-in state
@@ -127,7 +164,7 @@ The shell owns the sign-in state and passes it to micro-apps as a property calle
 }
 ```
 
-The "Authenticated user" checkbox switches between a hard-coded user, Jane Doe, and signed out. On each change the shell assigns a new `shellContext` object to every loaded element. Lit sees the new object and the micro-app passes it on to React.
+The "Signed in" switch changes between a hard-coded user, Jane Doe, and signed out. On each change the shell assigns a new `shellContext` object to every loaded element. Lit sees the new object and the micro-app passes it on to React.
 
 This is a demonstration, not real authentication. There is no login, token or server, and `permissions` is always empty.
 
@@ -218,7 +255,7 @@ This example adds a `promo-list` app at `/promotions`.
 
 1. **Copy** `product-list/` to a new folder, without `node_modules` and `dist`. Rename the package, classes and files.
 2. **Name the element.** Set `MICRO_APP_ID` and `MICRO_APP_ELEMENT` in `src/micro-app-manifest.ts`. The element name must contain a hyphen, so `promo-list` works and `promotions` does not. Also update the tag in `index.html` and the `HTMLElementTagNameMap` entry.
-3. **Declare capabilities** in the same file: `appData` if the route passes data, `navigation` if the app changes the URL.
+3. **Declare capabilities** in the same file: `appData` if the route passes data, `navigation` if the app changes the URL. Set `builtWith` to the libraries it uses.
 4. **Pick a free port** in `vite.config.ts`, such as 5179. Keep the `cors` entry for the shell.
 5. **Register the route** in `shell/src/micro-app-routes.ts`. `appId` must equal the manifest `id`:
 
@@ -240,30 +277,31 @@ For a Vue micro-app, copy `shopping-cart` instead, and for an Angular one, `orde
 
 ## Current state
 
-### Checked on 25 December 2026
+### Checked on 26 December 2026
 
 These checks ran on macOS with Node 24.16.
 
 | Check | Result |
 | --- | --- |
-| Tests | All 109 pass across the eight folders that have tests |
+| Tests | All 117 pass across the eight folders that have tests |
 | Type checks | All pass |
-| In a browser, with `npm run dev` | Adding to the cart, changing and removing items, the 99 limit, checkout, the back button and reload worked |
-| Built apps, served with `vite preview` | Adding a product, changing its quantity in the cart and opening checkout worked |
+| In a browser, with the six dev servers | Adding to the cart, changing a quantity, placing an order, the profile page, sign-out, a refused request, an unknown path and a stopped micro-app server worked |
+| Built apps, on separate local ports | Adding to the cart, changing and removing items, the 99 limit, opening checkout, the back button and reload worked |
+| Layout | Looked at in widths of 390, 1024, 1280 and 1440 pixels |
 
-An earlier check, before the cart was added, ran on Linux with Node 22.24. It covered sign-out, the profile page, unknown paths, and adding `promo-list` with the steps above.
+An earlier check, before the cart was added, ran on Linux with Node 22.24. It covered adding `promo-list` with the steps above.
 
 ### Not tested
 
 - **The contract package on its own.** It has no tests. The loader's tests cover its manifest validation, and the shell's tests cover its cart validation. The shell's and micro-apps' tests use its navigation events.
 - **The apps together.** The shell's tests replace the loader with a mock, and no automated test runs the shell with real micro-apps.
 - **`scripts/develop.mjs`** has no automated tests, and it was not tried on Windows.
-- **A real deployment.** The builds were only served locally with `vite preview`.
+- **A real deployment.** The builds were only served locally.
 
 ### Known limits
 
 - Product data is hard-coded, and duplicated in `product-list`, `product-details`, `shopping-cart` and `order-checkout`.
 - The shell does not know the products, so it cannot check that a product exists or is in stock. The cart app shows an unknown product by its ID, without a price, and the checkout app will not order it.
 - If nothing listens for a cart event, `dispatchEvent` still returns `true`. An app in a shell without cart support would report success.
-- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 275 to 325 KB before compression, the Angular one is about 300 KB, and the Vue one is about 105 KB.
+- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 280 to 330 KB before compression, the Angular one is about 300 KB, and the Vue one is about 105 KB.
 - Micro-apps run in the same page as the shell, with full access to it. The capability checks catch mistakes but are not a security boundary.

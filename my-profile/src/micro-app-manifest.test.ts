@@ -13,6 +13,7 @@ describe('micro-app manifest', () => {
       id: 'my-profile',
       version: '0.1.0',
       element: 'my-profile',
+      builtWith: ['Lit', 'React'],
       shellContract: {
         name: 'commerce-shell',
         version: 1,

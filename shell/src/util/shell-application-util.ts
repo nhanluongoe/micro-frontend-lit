@@ -6,11 +6,10 @@ import {
 } from '@micro-frontend-lit/micro-app-contract';
 import type { LoadedMicroApp } from '@micro-frontend-lit/micro-app-loader';
 
-import type {
-  MatchedMicroAppRoute,
-  MicroAppRoute,
-} from '../micro-app-router';
-import { getRequiredElement } from './dom-util';
+import type { MicroAppRoute } from '../micro-app-router';
+import { createTextElement, getRequiredElement } from './dom-util';
+import { formatBuiltWith, getFrameworkKey, getHost } from './format-util';
+import { createFrameworkIcon } from './framework-icon';
 
 const initialUser: ShellUserV1 = {
   id: 'user-123',
@@ -31,32 +30,69 @@ export function getShellElement<T extends HTMLElement = HTMLElement>(
 
 export function createShellApplicationMarkup(): string {
   return `
-    <div class="shell-layout">
-      <header class="shell-header">
-        <div>
-          <p class="eyebrow">Plain TypeScript shell</p>
-          <h1>Commerce platform</h1>
-        </div>
-        <div class="shell-badges">
-          <span id="cart-count" class="version-badge">Cart: 0 items</span>
-          <span id="loaded-count" class="version-badge">0 micro-apps loaded</span>
+    <div id="shell-layout" class="shell-layout" data-view="architecture">
+      <header class="shell-bar">
+        <p class="shell-title">Commerce platform</p>
+        <div class="shell-controls">
+          <span id="cart-count" class="shell-fact">Cart: 0 items</span>
+          <label class="switch">
+            <input id="signed-in" type="checkbox" role="switch" checked>
+            Signed in
+          </label>
+          <label class="switch">
+            <input id="architecture-view" type="checkbox" role="switch" checked>
+            Architecture view
+          </label>
         </div>
       </header>
 
-      <nav id="shell-navigation" class="shell-navigation" aria-label="Main navigation"></nav>
+      <div class="workbench">
+        <div class="stage">
+          <div class="shell-report">
+            <p id="shell-status" class="shell-status" role="status">
+              Resolving route…
+            </p>
+            <p id="loaded-count" class="shell-fact">0 micro-apps loaded</p>
+          </div>
+          <nav aria-label="Main navigation">
+            <ol id="route-map" class="route-map"></ol>
+          </nav>
+          <main id="micro-app-host" class="micro-app-host"></main>
+        </div>
 
-      <section class="shell-controls" aria-labelledby="shell-controls-title">
-        <h2 id="shell-controls-title">Shell context</h2>
-        <label>
-          <input id="signed-in" type="checkbox" checked>
-          Authenticated user
-        </label>
-      </section>
+        <aside id="shell-inspector" class="inspector" aria-label="Architecture">
+          <p class="inspector-intro">
+            Everything blue is the shell. The coloured frame holds a separate
+            app, built on its own and served from its own address.
+          </p>
 
-      <p id="shell-status" class="shell-status" role="status">
-        Resolving route…
-      </p>
-      <main id="micro-app-host" class="micro-app-host"></main>
+          <section aria-labelledby="trace-title">
+            <h2 id="trace-title">How it got here</h2>
+            <p class="inspector-note" data-part="summary"></p>
+            <ol class="steps" data-part="steps"></ol>
+            <p class="steps-key">
+              <span data-worker="shell">Done by the shell</span>
+              <span data-worker="app">Waiting for the app's server</span>
+            </p>
+          </section>
+
+          <section aria-labelledby="messages-title">
+            <h2 id="messages-title">Messages</h2>
+            <p class="inspector-note">
+              Apps never call each other. They send events to the shell, and it
+              answers by setting properties.
+            </p>
+            <ol class="messages" data-part="messages"></ol>
+          </section>
+
+          <section aria-labelledby="boundary-title" data-part="boundary">
+            <h2 id="boundary-title">What this app gets</h2>
+            <dl class="inputs" data-part="inputs"></dl>
+            <h3>What it may ask for</h3>
+            <ul class="permissions" data-part="permissions"></ul>
+          </section>
+        </aside>
+      </div>
     </div>
   `;
 }
@@ -93,27 +129,6 @@ export function getShellNavigationDestination(
     : undefined;
 }
 
-export function renderNavigation(
-  navigation: HTMLElement,
-  routes: readonly MicroAppRoute[],
-): void {
-  const fragment = document.createDocumentFragment();
-
-  for (const route of routes) {
-    if (!route.navigationLabel) {
-      continue;
-    }
-
-    const anchor = document.createElement('a');
-    anchor.dataset.shellRoute = route.path;
-    anchor.href = route.path;
-    anchor.textContent = route.navigationLabel;
-    fragment.append(anchor);
-  }
-
-  navigation.replaceChildren(fragment);
-}
-
 export function assertRouteCompatibility(
   route: MicroAppRoute,
   microApp: Pick<LoadedMicroApp, 'manifest'>,
@@ -140,24 +155,51 @@ export function assertRouteCompatibility(
 export function createMicroAppCard(
   loadedMicroApp: LoadedMicroApp,
 ): HTMLElement {
+  const { manifest, manifestUrl, element } = loadedMicroApp;
   const section = document.createElement('section');
   section.className = 'micro-app-card';
-  section.dataset.microAppId = loadedMicroApp.manifest.id;
+  section.dataset.microAppId = manifest.id;
+  section.dataset.framework = getFrameworkKey(manifest);
 
   const metadata = document.createElement('p');
   metadata.className = 'micro-app-metadata';
-  metadata.textContent = `${loadedMicroApp.manifest.id} v${loadedMicroApp.manifest.version}`;
+  metadata.append(
+    createFrameworkIcon(manifest) ?? '',
+    createTextElement('strong', `${manifest.id} v${manifest.version}`),
+    createTextElement('span', formatBuiltWith(manifest)),
+    createTextElement('span', getHost(manifestUrl)),
+  );
 
   // Build the card while detached so the shell can connect the complete subtree at once.
-  section.append(metadata, loadedMicroApp.element);
+  const body = document.createElement('div');
+  body.className = 'micro-app-body';
+  body.append(element);
+  section.append(metadata, body);
   return section;
 }
 
-export function createRouteNotFoundMessage(pathname: string): HTMLElement {
-  const message = document.createElement('p');
-  message.className = 'route-message';
-  message.textContent = `No micro-app is registered for ${pathname}.`;
-  return message;
+export function createLoadingCard(route: MicroAppRoute): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'micro-app-card micro-app-card--loading';
+  // The status line already announces this.
+  section.setAttribute('aria-hidden', 'true');
+  section.append(
+    createTextElement(
+      'p',
+      `Fetching ${route.appId} from ${getHost(route.manifestUrl)}…`,
+    ),
+  );
+  return section;
+}
+
+export function createRouteNotFoundCard(message: string): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'route-message';
+  section.append(
+    createTextElement('h1', 'Page not found'),
+    createTextElement('p', message),
+  );
+  return section;
 }
 
 export function createLoadErrorCard(
@@ -167,39 +209,31 @@ export function createLoadErrorCard(
   const section = document.createElement('section');
   section.className = 'micro-app-card micro-app-card--error';
 
-  const title = document.createElement('p');
-  title.className = 'load-error';
+  const title = createTextElement(
+    'h1',
+    `Unable to load ${route.appId} from ${route.manifestUrl}`,
+    'load-error',
+  );
   title.setAttribute('role', 'alert');
-  title.textContent = `Unable to load ${route.appId} from ${route.manifestUrl}`;
 
-  const detail = document.createElement('p');
-  detail.textContent = error instanceof Error ? error.message : String(error);
+  // A failed load is not cached, so opening the same route again retries it.
+  const retry = createTextElement('a', 'Try again', 'load-retry');
+  retry.href = window.location.href;
+  retry.dataset.shellRoute = route.path;
 
-  section.append(title, detail);
+  section.append(
+    title,
+    createTextElement(
+      'p',
+      error instanceof Error ? error.message : String(error),
+    ),
+    createTextElement(
+      'p',
+      'The rest of the shop still works, because each app loads on its own.',
+    ),
+    retry,
+  );
   return section;
-}
-
-export function updateActiveNavigation(
-  navigation: HTMLElement,
-  match?: MatchedMicroAppRoute,
-): void {
-  for (const anchor of navigation.querySelectorAll<HTMLAnchorElement>(
-    'a[data-shell-route]',
-  )) {
-    if (anchor.dataset.shellRoute === match?.route.path) {
-      anchor.setAttribute('aria-current', 'page');
-    } else {
-      anchor.removeAttribute('aria-current');
-    }
-  }
-}
-
-export function formatLoadedCount(loadedCount: number): string {
-  return `${loadedCount} micro-app${loadedCount === 1 ? '' : 's'} loaded`;
-}
-
-export function formatCartCount(itemCount: number): string {
-  return `Cart: ${itemCount} item${itemCount === 1 ? '' : 's'}`;
 }
 
 export function createShellContext(authenticated: boolean): ShellContextV1 {

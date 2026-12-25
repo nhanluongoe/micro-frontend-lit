@@ -21,6 +21,7 @@ export function createMicroAppManifest(
     id: MICRO_APP_ID,
     version,
     element: MICRO_APP_ELEMENT,
+    builtWith: ['Angular'],
     shellContract: {
       name: SHELL_CONTRACT_NAME,
       version: SHELL_CONTRACT_VERSION,

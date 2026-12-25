@@ -99,7 +99,7 @@ function goTo(path: '/products' | '/checkout') {
       </button>
     </div>
 
-    <template v-else>
+    <div v-else class="layout">
       <ul class="lines">
         <li v-for="line in view.lines" :key="line.productId" class="line">
           <div class="line-product">
@@ -156,29 +156,41 @@ function goTo(path: '/products' | '/checkout') {
         </li>
       </ul>
 
-      <p class="subtotal">
-        <span>Subtotal</span>
-        <strong>{{ formatPrice(subtotalInCents) }}</strong>
-      </p>
-      <p v-if="hasUnknownPrice" class="note">
-        The subtotal leaves out items with no available price.
-      </p>
-      <button class="primary-button" type="button" @click="goTo('/checkout')">
-        Checkout
-      </button>
-    </template>
+      <div class="summary">
+        <p class="subtotal">
+          <span>Subtotal</span>
+          <strong>{{ formatPrice(subtotalInCents) }}</strong>
+        </p>
+        <p v-if="hasUnknownPrice" class="note">
+          The subtotal leaves out items with no available price.
+        </p>
+        <button class="primary-button" type="button" @click="goTo('/checkout')">
+          Checkout
+        </button>
+      </div>
+    </div>
 
     <p v-if="updateError" class="error" role="alert">{{ updateError }}</p>
   </section>
 </template>
 
 <style>
+/* The shell's design tokens reach this shadow root. The fallbacks are for running alone. */
 :host {
+  --ink: var(--shell-ink, #0c2344);
+  --ink-muted: var(--shell-ink-muted, #4d5b70);
+  --line: var(--shell-line, #d3dbe6);
+  --radius: var(--shell-radius, 0.5rem);
+  --danger: var(--shell-danger, #b3261e);
+  /* This app's own. */
+  --accent: #17693a;
+  --accent-dark: #0f4d29;
+  --accent-tint: #e6f6ec;
+
   display: block;
-  color: #172033;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  color: var(--ink);
+  font-family: var(--shell-font-sans, system-ui, sans-serif);
+  line-height: 1.5;
 }
 
 h1,
@@ -193,81 +205,90 @@ button {
 }
 
 button:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 25%);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
 .shopping-cart {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.75rem;
 }
 
 h1 {
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 
 h1:focus {
   outline: none;
 }
 
-.lines {
+.layout {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  align-items: start;
+  gap: 2rem clamp(1.5rem, 4vw, 3rem);
+}
+
+.lines {
   margin: 0;
+  border-top: 1px solid var(--line);
   padding: 0;
   list-style: none;
 }
 
 .line {
   display: grid;
-  grid-template-columns: 1fr auto 6rem auto;
+  grid-template-columns: minmax(0, 1fr) auto 5.5rem;
   align-items: center;
-  gap: 1rem 1.5rem;
-  border: 1px solid #dbe1ea;
-  border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
-  background: #ffffff;
+  gap: 0.25rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  padding: 1.125rem 0;
 }
 
 .line-product h2 {
-  font-size: 1rem;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .line-product p,
 .note {
-  margin-top: 0.25rem;
-  color: #5d6675;
-  font-size: 0.875rem;
+  color: var(--ink-muted);
+  font-size: 0.9375rem;
 }
 
 .quantity {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 .quantity button {
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1px solid #c9d2e1;
-  border-radius: 0.5rem;
-  background: #ffffff;
-  color: #172033;
-  font-weight: 700;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .quantity button:hover:not(:disabled) {
-  background: #eef2f8;
+  background: var(--accent-tint);
 }
 
 .quantity button:disabled {
-  color: #a3acba;
+  color: #94a0b1;
   cursor: not-allowed;
 }
 
 .quantity-value {
-  min-width: 2rem;
-  font-weight: 700;
+  min-width: 1.75rem;
+  font-weight: 600;
   text-align: center;
 }
 
@@ -278,81 +299,79 @@ h1:focus {
 }
 
 .line-total {
-  font-weight: 700;
+  font-weight: 600;
   text-align: right;
 }
 
 .link-button {
+  justify-self: start;
   border: 0;
-  padding: 0.375rem 0;
+  padding: 0.25rem 0;
   background: transparent;
-  color: #2563eb;
-  font-weight: 700;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .link-button:hover {
   text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-.primary-button {
-  justify-self: end;
-  border: 0;
-  border-radius: 0.625rem;
-  padding: 0.75rem 1.25rem;
-  background: #2563eb;
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.primary-button:hover {
-  background: #1d4ed8;
-}
-
-.subtotal {
-  display: flex;
-  justify-content: flex-end;
-  align-items: baseline;
+.summary {
+  display: grid;
   gap: 1rem;
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  background: var(--accent-tint);
 }
 
 .subtotal strong {
-  font-size: 1.5rem;
+  display: block;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.note {
-  text-align: right;
+.primary-button {
+  border: 0;
+  border-radius: var(--radius);
+  padding: 0.75rem 1.5rem;
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.primary-button:hover {
+  background: var(--accent-dark);
 }
 
 .empty-state {
   display: grid;
   justify-items: start;
   gap: 0.5rem;
-  border: 1px dashed #c9d2e1;
-  border-radius: 0.75rem;
+  border-radius: var(--radius);
   padding: 2rem;
-  background: #ffffff;
-}
-
-.empty-state p {
-  color: #5d6675;
+  background: var(--accent-tint);
 }
 
 .error {
-  color: #b42318;
-  font-weight: 700;
+  color: var(--danger);
+  font-weight: 600;
 }
 
-@media (max-width: 42rem) {
+@media (max-width: 54rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 34rem) {
   .line {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .line-total {
-    text-align: left;
-  }
-
-  .line .link-button {
-    justify-self: end;
+  .line-product {
+    grid-column: 1 / -1;
   }
 }
 </style>

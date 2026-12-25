@@ -1,10 +1,52 @@
+/*
+ * Colour means ownership. Blue is the shell. Each micro-app's frame, slot and
+ * network time take the colour of its framework, as stated in its manifest.
+ */
 :root {
-  color: #172033;
-  background: #eef2f8;
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  /*
+   * Shared with micro-apps. Custom properties are inherited through shadow
+   * roots, so an app can use these, with its own fallback for running alone.
+   */
+  --shell-font-sans:
+    "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --shell-font-mono:
+    ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --shell-ink: #0c2344;
+  --shell-ink-muted: #4d5b70;
+  --shell-line: #d3dbe6;
+  --shell-danger: #b3261e;
+  --shell-radius: 0.5rem;
+
+  /* Used by the shell alone. */
+  --field: #1f4e8c;
+  --field-deep: #173f75;
+  --field-line: #4a76b0;
+  --on-field: #ffffff;
+  --on-field-muted: #c3d8f2;
+  --owner-react: #4ebdf7;
+  --owner-vue: #7fe8a0;
+  --owner-angular: #fe7fab;
+  --owner-other: #a3b6d1;
+  --owner: var(--owner-other);
+
+  color: var(--on-field);
+  background: var(--field);
+  color-scheme: light;
+  font-family: var(--shell-font-sans);
   font-synthesis: none;
+  line-height: 1.45;
+}
+
+[data-framework='react'] {
+  --owner: var(--owner-react);
+}
+
+[data-framework='vue'] {
+  --owner: var(--owner-vue);
+}
+
+[data-framework='angular'] {
+  --owner: var(--owner-angular);
 }
 
 body {
@@ -13,166 +55,659 @@ body {
   margin: 0;
 }
 
-button,
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
 input,
 a {
   font: inherit;
 }
 
+:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+
 .shell-layout {
   box-sizing: border-box;
-  width: min(100% - 2rem, 64rem);
+  max-width: 96rem;
   margin: 0 auto;
-  padding: 3rem 0;
+  padding: 0 clamp(1rem, 2.5vw, 2.5rem) 3rem;
 }
 
-.shell-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
+/* Shell bar: the state the shell owns. */
 
-.eyebrow {
-  margin: 0 0 0.375rem;
-  color: #2563eb;
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-h1,
-h2 {
-  margin: 0;
-}
-
-h1 {
-  font-size: clamp(1.75rem, 5vw, 2.5rem);
-}
-
-.shell-badges {
+.shell-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 1.25rem 0;
 }
 
-.version-badge {
-  flex: none;
-  border: 1px solid #c9d2e1;
-  border-radius: 999px;
-  padding: 0.375rem 0.75rem;
-  background: #ffffff;
-  color: #435069;
-  font-size: 0.75rem;
+.shell-title {
+  font-size: 1.375rem;
   font-weight: 700;
-}
-
-.shell-navigation {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.shell-navigation a {
-  border-radius: 0.5rem;
-  padding: 0.625rem 0.875rem;
-  color: #435069;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.shell-navigation a:hover {
-  background: rgb(255 255 255 / 65%);
-}
-
-.shell-navigation a:focus-visible {
-  outline: 3px solid rgb(37 99 235 / 25%);
-  outline-offset: 2px;
-}
-
-.shell-navigation a[aria-current='page'] {
-  background: #ffffff;
-  color: #1d4ed8;
-  box-shadow: 0 0 0 1px #dbe1ea;
+  letter-spacing: -0.01em;
 }
 
 .shell-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.5rem;
-  border: 1px solid #dbe1ea;
-  border-radius: 0.75rem;
-  padding: 1rem 1.25rem;
-  background: #ffffff;
+  gap: 0.75rem 1.75rem;
 }
 
-.shell-controls h2 {
-  width: 100%;
-  font-size: 1rem;
+.shell-fact {
+  font-variant-numeric: tabular-nums;
 }
 
-.shell-controls label {
+.switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
   cursor: pointer;
 }
 
-.shell-status {
-  min-height: 1.5rem;
-  margin: 1rem 0;
-  color: #435069;
+.switch input {
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 2px solid var(--on-field-muted);
+  border-radius: 999px;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+  transition: background 140ms ease;
 }
 
-.shell-status--error,
-.load-error {
-  color: #b42318;
-  font-weight: 700;
+.switch input::before {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--on-field-muted);
+  content: '';
+  transition: transform 140ms ease;
 }
+
+.switch input:checked {
+  border-color: var(--on-field);
+  background: var(--on-field);
+}
+
+.switch input:checked::before {
+  background: var(--field);
+  transform: translateX(1rem);
+}
+
+/* Workbench: the page on the left, the explanation on the right. */
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  align-items: start;
+  gap: 2.5rem;
+}
+
+.shell-report {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  min-height: 2rem;
+  margin-bottom: 0.75rem;
+  color: var(--on-field-muted);
+  font-size: 0.9375rem;
+}
+
+.shell-report .shell-fact {
+  flex: none;
+}
+
+.shell-status--error {
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  background: #ffe1da;
+  color: #7a1710;
+  font-weight: 600;
+}
+
+/* Route map: one slot per route. The active slot is joined to the frame below. */
+
+.route-map {
+  --gap: 1.75rem;
+
+  display: flex;
+  gap: var(--gap);
+  overflow-x: auto;
+  /* Room for the focus ring, which the scroll container would clip. */
+  margin: -0.5rem -0.5rem 0;
+  padding: 0.5rem 0.5rem 0;
+  scrollbar-width: none;
+}
+
+.slot {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: 1 0 auto;
+  min-width: 8rem;
+  align-content: start;
+  margin-bottom: 0.75rem;
+  border: 2px dashed var(--field-line);
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  color: var(--on-field-muted);
+  font-size: 0.8125rem;
+}
+
+.slot-label {
+  color: var(--on-field);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Make the whole slot the link's target. */
+a.slot-label::after {
+  position: absolute;
+  inset: -2px;
+  border-radius: 0.5rem;
+  content: '';
+}
+
+a.slot-label:focus-visible {
+  outline: none;
+}
+
+a.slot-label:focus-visible::after {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.slot-path {
+  /* A long path is cut short instead of widening its slot. */
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  font-family: var(--shell-font-mono);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-built-with {
+  margin-top: 0.5rem;
+  color: var(--on-field);
+}
+
+.slot-built-with:empty {
+  display: none;
+}
+
+.slot-built-with:empty + .slot-state {
+  margin-top: 0.5rem;
+}
+
+.slot .framework-icon {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.6875rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--owner);
+}
+
+/* The arrow to the next step of a purchase. */
+.slot--flow + .slot--flow::before {
+  position: absolute;
+  top: 2.625rem;
+  right: calc(100% + 2px);
+  width: var(--gap);
+  height: 0.75rem;
+  background: var(--on-field-muted);
+  content: '';
+  clip-path: polygon(
+    20% 42%, 62% 42%, 62% 0, 84% 50%, 62% 100%, 62% 58%, 20% 58%
+  );
+}
+
+.slot[data-state='loaded'] {
+  border: 2px solid var(--owner);
+}
+
+.slot--link:hover {
+  background: var(--field-deep);
+}
+
+.slot[data-state='failed'] {
+  border: 2px solid #ffb4a3;
+}
+
+.slot--active {
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-bottom: 1.375rem;
+}
+
+.slot--active[data-state='loaded'] {
+  background: var(--owner);
+  color: var(--shell-ink);
+  animation: fill-slot 260ms ease-out;
+}
+
+/* The active slot reaches 0.75rem further down. Keep the icon where it was. */
+.slot--active .framework-icon {
+  bottom: 1.4375rem;
+}
+
+.slot--active[data-state='loaded'] > * {
+  color: var(--shell-ink);
+}
+
+@keyframes fill-slot {
+  from {
+    box-shadow: inset 0 12rem 0 var(--field);
+  }
+
+  to {
+    box-shadow: inset 0 0 0 var(--field);
+  }
+}
+
+/* The frame around a micro-app. */
 
 .micro-app-host {
-  display: grid;
-  gap: 1rem;
-  min-height: 16rem;
+  /* Overlap by a pixel, so no gap shows between a slot and its frame. */
+  margin-top: -1px;
 }
 
 .micro-app-card {
-  border: 1px solid #dbe1ea;
-  border-radius: 0.75rem;
-  padding: 1rem;
-  background: rgb(255 255 255 / 45%);
-}
-
-.micro-app-card--error {
-  border-color: #f3b7b2;
-}
-
-.route-message {
-  margin: 0;
-  border: 1px dashed #c9d2e1;
-  border-radius: 0.75rem;
-  padding: 2rem;
-  background: rgb(255 255 255 / 45%);
-  color: #5d6675;
-  text-align: center;
+  border-radius: 0 0 0.625rem 0.625rem;
+  padding: 0 0.375rem 0.375rem;
+  background: var(--owner);
+  color: var(--shell-ink);
 }
 
 .micro-app-metadata {
-  margin: 0 0 0.75rem;
-  color: #5d6675;
-  font-size: 0.75rem;
-  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 1.25rem;
+  padding: 0.5rem 0.5rem 0.625rem;
+  font-family: var(--shell-font-mono);
+  font-size: 0.8125rem;
 }
 
-@media (max-width: 36rem) {
-  .shell-layout {
-    padding: 1.5rem 0;
+.micro-app-metadata .framework-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-right: -0.5rem;
+}
+
+.micro-app-metadata span:last-child {
+  margin-left: auto;
+}
+
+.micro-app-body {
+  border-radius: 0 0 0.375rem 0.375rem;
+  background: #ffffff;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.micro-app-card--loading {
+  display: grid;
+  min-height: 20rem;
+  place-items: center;
+  border: 2px dashed var(--field-line);
+  background: transparent;
+  color: var(--on-field-muted);
+  /* A quick load should not flash a message. */
+  animation: appear 1ms 200ms backwards;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+.micro-app-card--error,
+.route-message {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  border: 2px solid #ffb4a3;
+  border-radius: 0 0 0.625rem 0.625rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  background: var(--field-deep);
+  color: var(--on-field);
+}
+
+.route-message {
+  border: 2px dashed var(--field-line);
+  border-radius: 0.625rem;
+}
+
+.load-error,
+.route-message h1 {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.load-retry {
+  margin-top: 0.25rem;
+  border-radius: 0.375rem;
+  padding: 0.5rem 1rem;
+  background: var(--on-field);
+  color: var(--field-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Inspector */
+
+.inspector {
+  display: grid;
+  gap: 2rem;
+  font-size: 0.875rem;
+}
+
+.inspector-intro {
+  font-size: 1rem;
+}
+
+.inspector h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.inspector h3 {
+  margin: 1rem 0 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.inspector-note {
+  margin-top: 0.25rem;
+  color: var(--on-field-muted);
+}
+
+.inspector code,
+.inputs,
+.messages {
+  font-family: var(--shell-font-mono);
+  font-size: 0.75rem;
+}
+
+.steps {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.5rem 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.step code {
+  display: block;
+  overflow: hidden;
+  color: var(--on-field-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-track {
+  position: relative;
+  height: 0.5rem;
+  background: var(--field-deep);
+}
+
+.step-bar {
+  position: absolute;
+  inset-block: 0;
+  /* Very short steps must stay visible, also at the far end of the track. */
+  left: min(var(--start, 0%), 100% - 3px);
+  min-width: 3px;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--on-field);
+}
+
+.step[data-worker='app'] .step-bar,
+.steps-key [data-worker='app']::before {
+  background: var(--owner);
+}
+
+.step-outcome {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.step--skipped .step-name,
+.step--skipped .step-outcome {
+  color: var(--on-field-muted);
+}
+
+.step--failed .step-bar {
+  background: #ffb4a3;
+}
+
+.step--failed .step-outcome {
+  color: #ffd0c4;
+  font-weight: 600;
+}
+
+.steps-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.875rem;
+  color: var(--on-field-muted);
+  font-size: 0.8125rem;
+}
+
+.steps-key span::before {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  background: var(--on-field);
+  content: '';
+}
+
+.messages {
+  max-height: 19rem;
+  margin-top: 0.75rem;
+  overflow-y: auto;
+  background: var(--field-deep);
+  scrollbar-color: var(--field-line) transparent;
+}
+
+.messages:empty {
+  display: none;
+}
+
+.message {
+  padding: 0.625rem 0.75rem;
+  overflow-wrap: anywhere;
+  animation: arrive 900ms ease-out;
+}
+
+.message + .message {
+  border-top: 1px solid var(--field);
+}
+
+@keyframes arrive {
+  from {
+    background: var(--field-line);
+  }
+}
+
+.message-direction,
+.message-value {
+  color: var(--on-field-muted);
+}
+
+.message-subject {
+  font-weight: 600;
+}
+
+.message-outcome {
+  margin-top: 0.25rem;
+  font-family: var(--shell-font-sans);
+  font-size: 0.8125rem;
+}
+
+.message--rejected .message-outcome {
+  color: #ffd0c4;
+  font-weight: 600;
+}
+
+.inputs {
+  display: grid;
+  gap: 0.125rem;
+  margin-top: 0.5rem;
+}
+
+.inputs dt {
+  font-weight: 600;
+}
+
+.inputs dd {
+  margin-bottom: 0.5rem;
+  color: var(--on-field-muted);
+  overflow-wrap: anywhere;
+}
+
+.permission {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--field-line);
+  padding: 0.375rem 0;
+  color: var(--on-field-muted);
+}
+
+.permission span::first-letter {
+  text-transform: uppercase;
+}
+
+.permission strong {
+  font-weight: 400;
+}
+
+.permission--allowed {
+  color: var(--on-field);
+}
+
+.permission--allowed strong {
+  font-weight: 600;
+}
+
+/* With the architecture view off, this is just a shop. */
+
+[data-view='shop'] :is(
+  .inspector,
+  .slot-path,
+  .slot-built-with,
+  .slot-state,
+  .framework-icon,
+  .micro-app-metadata,
+  #loaded-count
+) {
+  display: none;
+}
+
+.shell-layout[data-view='shop'] {
+  max-width: 76rem;
+}
+
+[data-view='shop'] .workbench {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-view='shop'] .slot::before {
+  top: 1rem;
+}
+
+[data-view='shop'] .slot,
+[data-view='shop'] .slot:not(.slot--active)[data-state] {
+  border-color: transparent;
+}
+
+[data-view='shop'] .slot--active[data-state='loaded'] {
+  --owner: #ffffff;
+}
+
+[data-view='shop'] .micro-app-card:not(.micro-app-card--error) {
+  --owner: #ffffff;
+}
+
+@media (max-width: 78rem) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .shell-header {
+  .inspector {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 2rem 2.5rem;
+  }
+
+  .inspector-intro {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .shell-report {
     flex-direction: column;
+  }
+
+  .route-map {
+    --gap: 1.375rem;
+  }
+
+  .micro-app-metadata span:last-child {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch input,
+  .switch input::before {
+    transition: none;
+  }
+
+  .slot--active[data-state='loaded'],
+  .message {
+    animation: none;
   }
 }

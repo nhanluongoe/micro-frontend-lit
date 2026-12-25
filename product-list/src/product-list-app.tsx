@@ -1,3 +1,5 @@
+import { ProductArt } from './product-art';
+
 interface Product {
   id: string;
   name: string;
@@ -41,22 +43,25 @@ export function ProductListApp({
     <section className="product-list" aria-labelledby="product-list-title">
       <header className="product-list-header">
         <h1 id="product-list-title">Products</h1>
-        <p>Select a product to view its details.</p>
+        <p>Choose one to see its details and add it to your cart.</p>
       </header>
 
       <ul className="product-grid">
         {products.map((product) => (
           <li className="product-card" key={product.id}>
-            <button
-              type="button"
-              aria-label={`View ${product.name}`}
-              onClick={() => onProductSelected(product.id)}
-            >
-              <span className="product-category">{product.category}</span>
-              <h2 className="product-name">{product.name}</h2>
-              <p className="product-description">{product.description}</p>
-              <p className="product-price">{product.price}</p>
-            </button>
+            <ProductArt productId={product.id} />
+            <h2 className="product-name">
+              <button
+                type="button"
+                aria-label={`View ${product.name}`}
+                onClick={() => onProductSelected(product.id)}
+              >
+                {product.name}
+              </button>
+            </h2>
+            <p className="product-category">{product.category}</p>
+            <p className="product-description">{product.description}</p>
+            <p className="product-price">{product.price}</p>
           </li>
         ))}
       </ul>

@@ -8,6 +8,8 @@ export interface MicroAppManifestV1 {
   id: string;
   version: string;
   element: string;
+  /** Names of the libraries behind the app. Descriptive only: shells may display it. */
+  builtWith?: string[];
   shellContract: {
     name: typeof SHELL_CONTRACT_NAME;
     version: typeof SHELL_CONTRACT_VERSION;
@@ -89,6 +91,10 @@ export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
     id: expectString(manifest.id, 'id'),
     version: expectString(manifest.version, 'version'),
     element,
+    // Optional, so manifests written before this field stay valid.
+    ...(manifest.builtWith === undefined
+      ? {}
+      : { builtWith: expectStringArray(manifest.builtWith, 'builtWith') }),
     shellContract: {
       name: SHELL_CONTRACT_NAME,
       version: SHELL_CONTRACT_VERSION,

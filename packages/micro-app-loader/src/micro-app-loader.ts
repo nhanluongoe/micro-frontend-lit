@@ -21,9 +21,16 @@ export interface LoadedMicroApp<TAppData = unknown> {
   element: ShellMicroAppElementV1<TAppData>;
 }
 
+export type MicroAppLoadStage =
+  | 'fetch-manifest'
+  | 'check-manifest'
+  | 'import-module';
+
 export interface LoadMicroAppOptions {
   fetcher?: Fetcher;
   importModule?: ModuleImporter;
+  /** Called as each stage begins. A failed load stops in the last stage reported. */
+  onStage?: (stage: MicroAppLoadStage) => void;
   registry?: CustomElementRegistry;
   timeoutMs?: number;
   validateManifest?: (manifest: MicroAppManifestV1) => void;
@@ -85,6 +92,8 @@ export async function loadMicroApp(
   const importModule = options.importModule ?? importRemoteModule;
   const registry = options.registry ?? globalThis.customElements;
   const timeoutMs = options.timeoutMs ?? 5_000;
+
+  options.onStage?.('fetch-manifest');
   const response = await fetcher(requestedManifestUrl, {
     headers: { Accept: 'application/json' },
     cache: 'no-store',
@@ -96,7 +105,9 @@ export async function loadMicroApp(
     );
   }
 
-  const manifest = parseMicroAppManifest(await response.json());
+  const manifestSource: unknown = await response.json();
+  options.onStage?.('check-manifest');
+  const manifest = parseMicroAppManifest(manifestSource);
   options.validateManifest?.(manifest);
 
   // Use the final response URL so relative assets survive redirects and nested paths.
@@ -111,6 +122,7 @@ export async function loadMicroApp(
     ),
   };
 
+  options.onStage?.('import-module');
   // The remote module must register the manifest element with customElements.define().
   await importModule(assets.javascript);
   // Wait for registration so creation returns the upgraded custom-element class.

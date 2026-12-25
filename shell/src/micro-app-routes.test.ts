@@ -24,11 +24,14 @@ describe('shell micro-app routes', () => {
         path: '/products',
         manifestUrl: 'https://cdn.example.com/product-list/manifest.json',
         navigationLabel: 'Products',
+        inPurchaseFlow: true,
       },
       {
         appId: 'product-details',
         path: '/products/:productId',
         manifestUrl: 'https://cdn.example.com/product-details/manifest.json',
+        mapLabel: 'Product details',
+        inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
       {
@@ -36,12 +39,15 @@ describe('shell micro-app routes', () => {
         path: '/cart',
         manifestUrl: 'https://cdn.example.com/shopping-cart/manifest.json',
         navigationLabel: 'Cart',
+        inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
       {
         appId: 'order-checkout',
         path: '/checkout',
         manifestUrl: 'https://cdn.example.com/order-checkout/manifest.json',
+        mapLabel: 'Checkout',
+        inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
       {

@@ -499,6 +499,157 @@ describe('ShellApplication', () => {
     });
   });
 
+  describe('architecture view', () => {
+    const slotFor = (path: string) => {
+      const slot = [...getRoot().querySelectorAll<HTMLElement>('.slot')].find(
+        (item) => item.querySelector('.slot-path')?.textContent === path,
+      );
+
+      if (!slot) {
+        throw new Error(`No slot was drawn for ${path}.`);
+      }
+
+      return slot;
+    };
+    const slotState = (path: string) =>
+      slotFor(path).querySelector('.slot-state')?.textContent;
+    const inspectorText = (part: string) =>
+      getRoot().querySelector(`[data-part="${part}"]`)?.textContent;
+    const stepOutcomes = () =>
+      [...getRoot().querySelectorAll('.step')].map((step) => [
+        step.querySelector('.step-name')?.firstChild?.textContent,
+        step.querySelector('.step-outcome')?.textContent,
+      ]);
+
+    it('shows what each route holds as its micro-app is loaded and kept', async () => {
+      const productList = createLoadedMicroApp({
+        ...createManifest('product-list'),
+        builtWith: ['Lit', 'React'],
+      });
+      const productDetails = createLoadedMicroApp(
+        createManifest('product-details', [], [MICRO_APP_APP_DATA_CAPABILITY]),
+      );
+      loadedAppsByUrl.set(productListUrl, productList);
+      loadedAppsByUrl.set(productDetailsUrl, productDetails);
+      window.history.replaceState(null, '', '/products');
+      const application = createApplication(createProductRoutes());
+
+      expect(slotState('/products')).toBe('Not loaded');
+
+      const started = application.start();
+      expect(slotState('/products')).toBe('Loading…');
+      await started;
+
+      expect(slotState('/products')).toBe('Mounted');
+      expect(slotFor('/products').dataset.framework).toBe('react');
+      expect(slotFor('/products').textContent).toContain('Lit + React');
+      expect(slotFor('/products').querySelector('.framework-icon')).not.toBeNull();
+      expect(
+        getRoot().querySelector('.micro-app-card .framework-icon'),
+      ).not.toBeNull();
+      expect(slotState('/products/:productId')).toBe('Not loaded');
+
+      productList.element.dispatchEvent(
+        createMicroAppNavigationRequestEvent('/products/product-123'),
+      );
+      await vi.waitFor(() => {
+        expect(slotState('/products/:productId')).toBe('Mounted');
+      });
+
+      expect(slotState('/products')).toBe('In memory');
+      // A manifest without builtWith still works.
+      expect(slotFor('/products/:productId').dataset.framework).toBe('other');
+      expect(
+        getRoot().querySelector('.micro-app-card .framework-icon'),
+      ).toBeNull();
+    });
+
+    it('traces the load once, then reports the element as kept', async () => {
+      const productList = createLoadedMicroApp(createManifest('product-list'));
+      mockedLoadMicroApp.mockImplementation(async (_manifestUrl, options) => {
+        options?.onStage?.('fetch-manifest');
+        options?.onStage?.('check-manifest');
+        options?.onStage?.('import-module');
+        return productList;
+      });
+      window.history.replaceState(null, '', '/products');
+      await createApplication(createProductRoutes()).start();
+
+      const duration = expect.stringMatching(/ ms$/u);
+      expect(stepOutcomes()).toEqual([
+        ['Match the URL', duration],
+        ['Fetch the manifest', duration],
+        ['Check the manifest', duration],
+        ['Import the module', duration],
+        ['Mount the element', duration],
+      ]);
+
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await vi.waitFor(() => {
+        expect(stepOutcomes()).toEqual([
+          ['Match the URL', duration],
+          ['Fetch the manifest', 'Kept'],
+          ['Check the manifest', 'Kept'],
+          ['Import the module', 'Kept'],
+          ['Mount the element', duration],
+        ]);
+      });
+    });
+
+    it('marks the stage that failed, and loads again on retry', async () => {
+      const productList = createLoadedMicroApp(createManifest('product-list'));
+      mockedLoadMicroApp.mockImplementationOnce(async (_manifestUrl, options) => {
+        options?.onStage?.('fetch-manifest');
+        throw new Error('Failed to fetch');
+      });
+      loadedAppsByUrl.set(productListUrl, productList);
+      window.history.replaceState(null, '', '/products');
+      await createApplication(createProductRoutes()).start();
+
+      expect(slotState('/products')).toBe('Failed to load');
+      expect(stepOutcomes()[1]).toEqual(['Fetch the manifest', 'Failed']);
+
+      const historyLength = window.history.length;
+      getRoot().querySelector<HTMLAnchorElement>('.load-retry')?.click();
+      await vi.waitFor(() => {
+        expect(slotState('/products')).toBe('Mounted');
+      });
+      expect(window.history.length).toBe(historyLength);
+    });
+
+    it('logs what crosses the boundary, with the reason for a refusal', async () => {
+      const productList = createLoadedMicroApp(createManifest('product-list'));
+      loadedAppsByUrl.set(productListUrl, productList);
+      window.history.replaceState(null, '', '/products');
+      await createApplication(createProductRoutes()).start();
+
+      expect(inspectorText('messages')).toContain('shell → product-list');
+      expect(inspectorText('inputs')).toContain('authenticated, Jane Doe');
+      expect(inspectorText('permissions')).toContain('request navigationAllowed');
+      expect(inspectorText('permissions')).toContain('clear the cartRefused');
+
+      productList.element.dispatchEvent(createCartClearRequestEvent());
+
+      const newest = getRoot().querySelector('.message');
+      expect(newest?.textContent).toContain('product-list → shell');
+      expect(newest?.textContent).toContain('cart-clear-requested');
+      expect(newest?.textContent).toContain(
+        'Refused: product-list is not allowed to clear the cart.',
+      );
+    });
+
+    it('can be switched off', async () => {
+      await createApplication([]).start();
+      const layout = getRoot().querySelector<HTMLElement>('#shell-layout');
+      const control =
+        getRoot().querySelector<HTMLInputElement>('#architecture-view');
+
+      expect(layout?.dataset.view).toBe('architecture');
+      control?.click();
+      expect(layout?.dataset.view).toBe('shop');
+    });
+  });
+
   it('rejects a manifest that does not match its shell route registration', async () => {
     loadedAppsByUrl.set(
       productListUrl,

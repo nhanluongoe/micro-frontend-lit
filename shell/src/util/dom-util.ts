@@ -11,3 +11,18 @@ export function getRequiredElement<T extends Element>(
 
   return element;
 }
+
+export function createTextElement<K extends keyof HTMLElementTagNameMap>(
+  tagName: K,
+  text: string,
+  className = '',
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tagName);
+  element.textContent = text;
+
+  if (className) {
+    element.className = className;
+  }
+
+  return element;
+}

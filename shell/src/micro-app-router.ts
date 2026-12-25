@@ -21,7 +21,12 @@ export interface MicroAppRoute {
   appId: string;
   path: string;
   manifestUrl: string;
+  /** Makes the route a navigation link with this text. */
   navigationLabel?: string;
+  /** Names a route that has no link. Defaults to the appId. */
+  mapLabel?: string;
+  /** Draws the route as a step from browsing to ordering, in the order given. */
+  inPurchaseFlow?: boolean;
   /** Runs when the app is mounted, and again when the cart changes while it is shown. */
   createAppData?: (context: MicroAppDataContext) => unknown;
 }

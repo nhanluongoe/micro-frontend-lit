@@ -19,6 +19,7 @@ import {
   type LoadedMicroApp,
 } from '@micro-frontend-lit/micro-app-loader';
 
+import { ActivationTrace } from './activation-trace';
 import { CartStore } from './cart-store';
 import {
   matchMicroAppRoute,
@@ -26,20 +27,25 @@ import {
   type MatchedMicroAppRoute,
   type MicroAppRoute,
 } from './micro-app-router';
+import { RouteMap } from './route-map';
+import { ShellInspector } from './shell-inspector';
+import {
+  formatCartCount,
+  formatLoadedCount,
+  formatShellContext,
+  formatValue,
+} from './util/format-util';
 import {
   assertRouteCompatibility,
   createLoadErrorCard,
+  createLoadingCard,
   createMicroAppCard,
-  createRouteNotFoundMessage,
+  createRouteNotFoundCard,
   createShellApplicationMarkup,
   createShellContext,
-  formatCartCount,
-  formatLoadedCount,
   getShellElement,
   getShellNavigationDestination,
-  renderNavigation,
   setShellStatus,
-  updateActiveNavigation,
 } from './util/shell-application-util';
 
 interface ShellApplicationOptions {
@@ -54,17 +60,25 @@ interface MicroAppRequestHandler {
   handle: (detail: unknown, requestedBy: string) => void;
 }
 
+interface PendingLoad {
+  trace: ActivationTrace;
+  result: Promise<LoadedMicroApp>;
+}
+
 export class ShellApplication {
   // Cache resolved apps and share in-flight loads across rapid route changes.
   private readonly loadedApps = new Map<string, LoadedMicroApp>();
-  private readonly pendingApps = new Map<string, Promise<LoadedMicroApp>>();
+  private readonly pendingApps = new Map<string, PendingLoad>();
 
+  private readonly layout: HTMLElement;
   private readonly microAppHost: HTMLElement;
-  private readonly navigation: HTMLElement;
   private readonly status: HTMLElement;
   private readonly loadedCount: HTMLElement;
   private readonly cartCount: HTMLElement;
   private readonly signedIn: HTMLInputElement;
+  private readonly architectureView: HTMLInputElement;
+  private readonly routeMap: RouteMap;
+  private readonly inspector: ShellInspector;
 
   private readonly cart = new CartStore();
   private readonly requestHandlers: Readonly<
@@ -133,14 +147,25 @@ export class ShellApplication {
 
     this.root.innerHTML = createShellApplicationMarkup();
 
+    this.layout = getShellElement(this.root, 'shell-layout');
     this.microAppHost = getShellElement(this.root, 'micro-app-host');
-    this.navigation = getShellElement(this.root, 'shell-navigation');
     this.status = getShellElement(this.root, 'shell-status');
     this.loadedCount = getShellElement(this.root, 'loaded-count');
     this.cartCount = getShellElement(this.root, 'cart-count');
     this.signedIn = getShellElement<HTMLInputElement>(this.root, 'signed-in');
 
-    renderNavigation(this.navigation, this.routes);
+    this.architectureView = getShellElement<HTMLInputElement>(
+      this.root,
+      'architecture-view',
+    );
+    this.routeMap = new RouteMap(
+      getShellElement(this.root, 'route-map'),
+      this.routes,
+    );
+    this.inspector = new ShellInspector(
+      getShellElement(this.root, 'shell-inspector'),
+      Object.values(this.requestHandlers),
+    );
   }
 
   async start(): Promise<void> {
@@ -152,6 +177,7 @@ export class ShellApplication {
     window.addEventListener('popstate', this.handlePopState);
     this.root.addEventListener('click', this.handleRootClick);
     this.signedIn.addEventListener('change', this.handleAuthChange);
+    this.architectureView.addEventListener('change', this.handleViewChange);
 
     if (this.routes.length === 0) {
       setShellStatus(
@@ -188,6 +214,7 @@ export class ShellApplication {
     window.removeEventListener('popstate', this.handlePopState);
     this.root.removeEventListener('click', this.handleRootClick);
     this.signedIn.removeEventListener('change', this.handleAuthChange);
+    this.architectureView.removeEventListener('change', this.handleViewChange);
   }
 
   private readonly handlePopState = () => {
@@ -210,11 +237,29 @@ export class ShellApplication {
     );
   };
 
+  private readonly handleViewChange = () => {
+    this.layout.dataset.view = this.architectureView.checked
+      ? 'architecture'
+      : 'shop';
+  };
+
   private readonly handleAuthChange = () => {
     const shellContext = createShellContext(this.signedIn.checked);
 
     for (const microApp of this.loadedApps.values()) {
       microApp.element.shellContext = shellContext;
+    }
+
+    if (this.loadedApps.size > 0) {
+      this.inspector.logDelivery(
+        [...this.loadedApps.keys()],
+        'shellContext',
+        formatShellContext(shellContext),
+      );
+    }
+
+    if (this.activeApp) {
+      this.showBoundary(this.activeApp);
     }
 
     setShellStatus(
@@ -226,7 +271,15 @@ export class ShellApplication {
   };
 
   private navigate(to: string, requestedBy?: string): void {
-    window.history.pushState(requestedBy ? { requestedBy } : null, '', to);
+    const state = requestedBy ? { requestedBy } : null;
+
+    // As with ordinary links, opening the current URL again adds no history entry.
+    if (new URL(to, window.location.href).href === window.location.href) {
+      window.history.replaceState(state, '', to);
+    } else {
+      window.history.pushState(state, '', to);
+    }
+
     void this.activateCurrentRoute(requestedBy);
   }
 
@@ -234,45 +287,73 @@ export class ShellApplication {
     // Each activation invalidates older async work so a stale app cannot mount.
     const activationId = ++this.activationSequence;
     const url = new URL(window.location.href);
+    const { pathname } = url;
+    const newTrace = new ActivationTrace();
+    newTrace.begin('match-route');
     const match = matchMicroAppRoute(this.routes, url);
+    newTrace.end();
 
     this.activeApp = undefined;
     this.activeMatch = undefined;
     this.microAppHost.replaceChildren();
-    updateActiveNavigation(this.navigation, match);
+    this.routeMap.setActiveRoute(match?.route);
 
     if (!match) {
-      this.mountRouteNotFound(url.pathname);
+      newTrace.fail();
+      this.inspector.showActivation({ pathname, trace: newTrace });
+      this.mountRouteNotFound(pathname);
       return;
     }
 
-    setShellStatus(this.status, `Loading ${match.route.appId}…`);
+    const { route } = match;
+    const reused = this.loadedApps.has(route.appId);
+    // A load that is already under way has its own trace. Follow that one.
+    const trace = this.pendingApps.get(route.appId)?.trace ?? newTrace;
+
+    if (!reused) {
+      this.microAppHost.append(createLoadingCard(route));
+      this.inspector.showActivation({ pathname, trace, route });
+    }
+
+    setShellStatus(this.status, `Loading ${route.appId}…`);
 
     try {
-      const loadedMicroApp = await this.getOrLoadMicroApp(match.route);
+      const loadedMicroApp = await this.getOrLoadMicroApp(route, trace);
 
       if (activationId !== this.activationSequence || !this.started) {
         return;
       }
 
+      trace.begin('mount-element');
       this.mountMicroApp(loadedMicroApp, match);
+      trace.end();
+      this.inspector.showActivation({
+        pathname,
+        trace,
+        route,
+        app: loadedMicroApp,
+        reused,
+      });
       setShellStatus(
         this.status,
         requestedBy
-          ? `Showing ${loadedMicroApp.manifest.id} at ${url.pathname}, requested by ${requestedBy}.`
-          : `Showing ${loadedMicroApp.manifest.id} at ${url.pathname}.`,
+          ? `Showing ${loadedMicroApp.manifest.id} at ${pathname}, requested by ${requestedBy}.`
+          : `Showing ${loadedMicroApp.manifest.id} at ${pathname}.`,
       );
     } catch (error) {
       if (activationId !== this.activationSequence || !this.started) {
         return;
       }
 
-      this.mountLoadError(match.route, error);
+      trace.fail();
+      this.inspector.showActivation({ pathname, trace, route });
+      this.mountLoadError(route, error);
     }
   }
 
   private async getOrLoadMicroApp(
     route: MicroAppRoute,
+    trace: ActivationTrace,
   ): Promise<LoadedMicroApp> {
     const loadedMicroApp = this.loadedApps.get(route.appId);
 
@@ -284,16 +365,24 @@ export class ShellApplication {
     const pendingMicroApp = this.pendingApps.get(route.appId);
 
     if (pendingMicroApp) {
-      const pendingResult = await pendingMicroApp;
+      const pendingResult = await pendingMicroApp.result;
       assertRouteCompatibility(route, pendingResult);
       return pendingResult;
     }
 
+    this.routeMap.setAppState(route.appId, 'loading');
+
     const load = loadMicroApp(route.manifestUrl, {
+      onStage: (stage) => {
+        trace.begin(stage);
+        this.inspector.refreshTrace(trace);
+      },
       validateManifest: (manifest) =>
         assertRouteCompatibility(route, { manifest }),
     })
       .then((microApp) => {
+        trace.end();
+
         for (const [type, handler] of Object.entries(this.requestHandlers)) {
           microApp.element.addEventListener(type, (event) =>
             this.handleMicroAppRequest(microApp, event, handler),
@@ -301,15 +390,20 @@ export class ShellApplication {
         }
 
         this.loadedApps.set(route.appId, microApp);
+        this.routeMap.setAppLoaded(route.appId, microApp.manifest);
         this.loadedCount.textContent = formatLoadedCount(this.loadedApps.size);
         return microApp;
+      })
+      .catch((error: unknown) => {
+        this.routeMap.setAppState(route.appId, 'failed');
+        throw error;
       })
       .finally(() => {
         // Clear in-flight state after success or failure so later attempts can retry.
         this.pendingApps.delete(route.appId);
       });
 
-    this.pendingApps.set(route.appId, load);
+    this.pendingApps.set(route.appId, { trace, result: load });
     return load;
   }
 
@@ -320,12 +414,41 @@ export class ShellApplication {
     const element = loadedMicroApp.element;
     // Supply shell and route data before connection so the first render has complete inputs.
     element.shellContext = createShellContext(this.signedIn.checked);
-    element.appData = this.createAppData(match);
+    this.inspector.logDelivery(
+      [loadedMicroApp.manifest.id],
+      'shellContext',
+      formatShellContext(element.shellContext),
+    );
+    this.supplyAppData(loadedMicroApp, match);
 
     // Connecting the card triggers the micro-app's connectedCallback and Lit rendering.
-    this.microAppHost.append(createMicroAppCard(loadedMicroApp));
+    this.microAppHost.replaceChildren(createMicroAppCard(loadedMicroApp));
     this.activeApp = loadedMicroApp;
     this.activeMatch = match;
+    this.showBoundary(loadedMicroApp);
+  }
+
+  private supplyAppData(
+    { element, manifest }: LoadedMicroApp,
+    match: MatchedMicroAppRoute,
+  ): void {
+    element.appData = this.createAppData(match);
+
+    if (element.appData !== undefined) {
+      this.inspector.logDelivery(
+        [manifest.id],
+        'appData',
+        formatValue(element.appData),
+      );
+    }
+  }
+
+  private showBoundary({ element, manifest }: LoadedMicroApp): void {
+    this.inspector.showBoundary(
+      manifest,
+      element.shellContext,
+      element.appData,
+    );
   }
 
   private createAppData(match: MatchedMicroAppRoute): unknown {
@@ -341,20 +464,21 @@ export class ShellApplication {
 
     // Only the shown app needs the change now. Others get a new snapshot on mount.
     if (this.activeApp && this.activeMatch) {
-      this.activeApp.element.appData = this.createAppData(this.activeMatch);
+      this.supplyAppData(this.activeApp, this.activeMatch);
+      this.showBoundary(this.activeApp);
     }
 
     setShellStatus(this.status, message);
   }
 
   private mountRouteNotFound(pathname: string): void {
-    const message = createRouteNotFoundMessage(pathname);
-    this.microAppHost.append(message);
-    setShellStatus(this.status, message.textContent ?? '', true);
+    const message = `No micro-app is registered for ${pathname}.`;
+    this.microAppHost.append(createRouteNotFoundCard(message));
+    setShellStatus(this.status, message, true);
   }
 
   private mountLoadError(route: MicroAppRoute, error: unknown): void {
-    this.microAppHost.append(createLoadErrorCard(route, error));
+    this.microAppHost.replaceChildren(createLoadErrorCard(route, error));
     setShellStatus(
       this.status,
       `Unable to activate ${route.appId}.`,
@@ -368,6 +492,9 @@ export class ShellApplication {
     { capability, action, handle }: MicroAppRequestHandler,
   ): void {
     const { id, capabilities } = loadedMicroApp.manifest;
+    const detail = event instanceof CustomEvent ? event.detail : undefined;
+    // Record it first, so it appears before anything the shell sends in answer.
+    const recordAnswer = this.inspector.logRequest(id, event.type, detail);
 
     try {
       // Only the active app with a declared capability may change shell state.
@@ -379,14 +506,13 @@ export class ShellApplication {
         throw new Error(`${id} is not allowed to ${action}.`);
       }
 
-      handle(event instanceof CustomEvent ? event.detail : undefined, id);
+      handle(detail, id);
+      recordAnswer();
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       event.preventDefault();
-      setShellStatus(
-        this.status,
-        error instanceof Error ? error.message : String(error),
-        true,
-      );
+      recordAnswer(message);
+      setShellStatus(this.status, message, true);
     }
   }
 }

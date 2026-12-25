@@ -18,6 +18,7 @@ describe('product-details manifest', () => {
       id: 'product-details',
       version: '0.1.0',
       element: 'product-details',
+      builtWith: ['Lit', 'React'],
       shellContract: {
         name: 'commerce-shell',
         version: 1,

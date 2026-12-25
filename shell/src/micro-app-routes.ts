@@ -17,10 +17,13 @@ export function createMicroAppRoutes(
       appId: 'product-list',
       path: '/products',
       navigationLabel: 'Products',
+      inPurchaseFlow: true,
     }),
     createOptionalRoute(environment.VITE_PRODUCT_DETAILS_MANIFEST_URL, {
       appId: 'product-details',
       path: '/products/:productId',
+      mapLabel: 'Product details',
+      inPurchaseFlow: true,
       createAppData: ({ params }) => ({
         productId: params.productId,
       }),
@@ -29,11 +32,14 @@ export function createMicroAppRoutes(
       appId: 'shopping-cart',
       path: '/cart',
       navigationLabel: 'Cart',
+      inPurchaseFlow: true,
       createAppData: ({ cart }) => ({ cart }),
     }),
     createOptionalRoute(environment.VITE_ORDER_CHECKOUT_MANIFEST_URL, {
       appId: 'order-checkout',
       path: '/checkout',
+      mapLabel: 'Checkout',
+      inPurchaseFlow: true,
       createAppData: ({ cart }) => ({ cart }),
     }),
     createOptionalRoute(environment.VITE_MY_PROFILE_MANIFEST_URL, {
