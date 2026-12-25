@@ -10,9 +10,15 @@ const services = [
   { name: 'shell', directory: 'shell', url: 'http://127.0.0.1:5174' },
 ];
 
+// npm passes on the signals it gets, so one Ctrl+C arrives several times within a
+// few milliseconds. A signal later than this is the user pressing it again.
+const REPEATED_SIGNAL_MS = 500;
+
 const children = new Set();
 let exitCode = 0;
 let shuttingDown = false;
+let shutdownStartedAt = 0;
+let receivedSignal;
 
 function stopChild(child, signal) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
@@ -40,6 +46,7 @@ function shutdown(signal = 'SIGTERM', requestedExitCode = exitCode) {
   }
 
   shuttingDown = true;
+  shutdownStartedAt = performance.now();
   exitCode = requestedExitCode;
 
   for (const child of children) {
@@ -47,12 +54,40 @@ function shutdown(signal = 'SIGTERM', requestedExitCode = exitCode) {
   }
 
   // Give services a graceful shutdown window before forcing remaining processes to stop.
-  const forceStopTimer = setTimeout(() => {
-    for (const child of children) {
-      stopChild(child, 'SIGKILL');
-    }
-  }, 5_000);
+  const forceStopTimer = setTimeout(forceStop, 5_000);
   forceStopTimer.unref();
+}
+
+function forceStop() {
+  for (const child of children) {
+    stopChild(child, 'SIGKILL');
+  }
+}
+
+function handleSignal(signal) {
+  if (!shuttingDown) {
+    receivedSignal = signal;
+    shutdown(signal);
+  } else if (performance.now() - shutdownStartedAt > REPEATED_SIGNAL_MS) {
+    forceStop();
+  }
+}
+
+function exit() {
+  if (receivedSignal) {
+    // End the way the signal would have, so npm does not report a failed script.
+    process.removeAllListeners(receivedSignal);
+    process.kill(process.pid, receivedSignal);
+    return;
+  }
+
+  process.exit(exitCode);
+}
+
+// Keep these listeners during shutdown. Without one, a repeated signal ends this
+// process at once and leaves the services running. SIGHUP is a closed terminal.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, handleSignal);
 }
 
 for (const service of services) {
@@ -61,7 +96,8 @@ for (const service of services) {
   const child = spawn(npmCommand, ['run', 'dev'], {
     cwd: new URL(`../${service.directory}/`, import.meta.url),
     detached: process.platform !== 'win32',
-    stdio: 'inherit',
+    // Without the terminal's input. Services sharing it would compete for each key.
+    stdio: ['ignore', 'inherit', 'inherit'],
   });
 
   children.add(child);
@@ -81,12 +117,9 @@ for (const service of services) {
     }
 
     if (children.size === 0) {
-      process.exit(exitCode);
+      exit();
     }
   });
 }
-
-process.once('SIGINT', () => shutdown('SIGINT', 130));
-process.once('SIGTERM', () => shutdown('SIGTERM', 143));
 
 console.log('[develop] All services started. Open http://127.0.0.1:5174');
