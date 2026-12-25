@@ -283,7 +283,7 @@ These checks ran on macOS with Node 24.16.
 
 | Check | Result |
 | --- | --- |
-| Tests | All 117 pass across the eight folders that have tests |
+| Tests | All 119 pass across the eight folders that have tests |
 | Type checks | All pass |
 | In a browser, with the six dev servers | Adding to the cart, changing a quantity, placing an order, the profile page, sign-out, a refused request, an unknown path and a stopped micro-app server worked |
 | Built apps, on separate local ports | Adding to the cart, changing and removing items, the 99 limit, opening checkout, the back button and reload worked |
