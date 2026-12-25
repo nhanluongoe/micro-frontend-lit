@@ -33,6 +33,7 @@
       import {
         MICRO_APP_NAVIGATION_REQUESTED,
       } from '@micro-frontend-lit/micro-app-contract';
+      import { CART_ITEM_ADD_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
       import './src/main.ts';
 
       const productDetails = document.querySelector('product-details');
@@ -54,6 +55,11 @@
 
       document.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, (event) => {
         eventLog.textContent = `Navigation requested: ${event.detail.to}`;
+      });
+
+      document.addEventListener(CART_ITEM_ADD_REQUESTED, (event) => {
+        const { productId, quantity } = event.detail;
+        eventLog.textContent = `Cart add requested: ${quantity} × ${productId}`;
       });
     </script>
   </body>

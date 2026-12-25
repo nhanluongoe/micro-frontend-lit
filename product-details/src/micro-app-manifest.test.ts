@@ -2,6 +2,7 @@ import {
   MICRO_APP_APP_DATA_CAPABILITY,
   MICRO_APP_NAVIGATION_CAPABILITY,
 } from '@micro-frontend-lit/micro-app-contract';
+import { CART_ITEM_ADD_CAPABILITY } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -11,7 +12,7 @@ import {
 } from './micro-app-manifest';
 
 describe('product-details manifest', () => {
-  it('declares appData consumption and navigation requests', () => {
+  it('declares appData consumption, navigation, and cart add requests', () => {
     expect(createMicroAppManifest('0.1.0')).toEqual({
       manifestVersion: 1,
       id: 'product-details',
@@ -27,7 +28,7 @@ describe('product-details manifest', () => {
       },
       capabilities: {
         consumes: [MICRO_APP_APP_DATA_CAPABILITY, 'auth'],
-        requests: [MICRO_APP_NAVIGATION_CAPABILITY],
+        requests: [MICRO_APP_NAVIGATION_CAPABILITY, CART_ITEM_ADD_CAPABILITY],
       },
     });
   });

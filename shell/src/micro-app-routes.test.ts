@@ -1,3 +1,4 @@
+import { COMMERCE_CONTRACT_VERSION } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { describe, expect, it } from 'vitest';
 
 import { createMicroAppRoutes } from './micro-app-routes';
@@ -12,6 +13,8 @@ describe('shell micro-app routes', () => {
           'https://cdn.example.com/product-details/manifest.json',
         VITE_MY_PROFILE_MANIFEST_URL:
           'https://cdn.example.com/my-profile/manifest.json',
+        VITE_SHOPPING_CART_MANIFEST_URL:
+          'https://cdn.example.com/shopping-cart/manifest.json',
       }),
     ).toEqual([
       {
@@ -24,6 +27,13 @@ describe('shell micro-app routes', () => {
         appId: 'product-details',
         path: '/products/:productId',
         manifestUrl: 'https://cdn.example.com/product-details/manifest.json',
+        createAppData: expect.any(Function),
+      },
+      {
+        appId: 'shopping-cart',
+        path: '/cart',
+        manifestUrl: 'https://cdn.example.com/shopping-cart/manifest.json',
+        navigationLabel: 'Cart',
         createAppData: expect.any(Function),
       },
       {
@@ -43,6 +53,7 @@ describe('shell micro-app routes', () => {
       productDetailsRoute.createAppData?.({
         params: { productId: 'headphones-001' },
         url: new URL('https://shell.example.com/products/headphones-001'),
+        cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items: [] },
       }),
     ).toEqual({ productId: 'headphones-001' });
   });

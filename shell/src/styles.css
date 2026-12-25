@@ -52,6 +52,12 @@ h1 {
   font-size: clamp(1.75rem, 5vw, 2.5rem);
 }
 
+.shell-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .version-badge {
   flex: none;
   border: 1px solid #c9d2e1;

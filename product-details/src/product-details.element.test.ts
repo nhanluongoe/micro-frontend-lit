@@ -4,6 +4,10 @@ import {
   type MicroAppNavigationRequestedDetailV1,
   type ShellContextV1,
 } from '@micro-frontend-lit/micro-app-contract';
+import {
+  CART_ITEM_ADD_REQUESTED,
+  COMMERCE_CONTRACT_VERSION,
+} from '@micro-frontend-lit/micro-app-contract/commerce';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -105,6 +109,84 @@ describe('<product-details>', () => {
     expect(receivedEvents[0].bubbles).toBe(true);
     expect(receivedEvents[0].composed).toBe(true);
     expect(receivedEvents[0].cancelable).toBe(true);
+  });
+
+  it('requests a cart add and reports whether the shell accepted it', async () => {
+    const element = await mountProductDetails();
+    const details: unknown[] = [];
+    let accept = true;
+    const listener = (event: Event) => {
+      details.push((event as CustomEvent).detail);
+
+      if (!accept) {
+        event.preventDefault();
+      }
+    };
+    document.addEventListener(CART_ITEM_ADD_REQUESTED, listener);
+
+    const click = () =>
+      act(async () => {
+        shadowQuery<HTMLButtonElement>(element, '.add-to-cart-button').click();
+      });
+    const resultText = () =>
+      shadowQuery<HTMLElement>(element, '.add-to-cart-result').textContent;
+
+    await click();
+    expect(resultText()).toBe('Wireless Headphones added to cart.');
+
+    accept = false;
+    await click();
+    expect(resultText()).toBe('Wireless Headphones could not be added.');
+
+    document.removeEventListener(CART_ITEM_ADD_REQUESTED, listener);
+
+    const expectedDetail = {
+      contractVersion: COMMERCE_CONTRACT_VERSION,
+      productId: 'headphones-001',
+      quantity: 1,
+    };
+    expect(details).toEqual([expectedDetail, expectedDetail]);
+
+    await act(async () => {
+      element.appData = { productId: 'keyboard-002' };
+      await element.updateComplete;
+    });
+    expect(resultText()).toBe('');
+  });
+
+  it('disables adding to the cart while signed out', async () => {
+    const element = await mountProductDetails();
+    const listener = vi.fn();
+    document.addEventListener(CART_ITEM_ADD_REQUESTED, listener);
+    const addButton = shadowQuery<HTMLButtonElement>(
+      element,
+      '.add-to-cart-button',
+    );
+    const setShellContext = (shellContext: ShellContextV1) =>
+      act(async () => {
+        element.shellContext = shellContext;
+        await element.updateComplete;
+      });
+
+    expect(addButton.disabled).toBe(false);
+
+    await setShellContext({
+      ...authenticatedContext,
+      identity: { user: null },
+      auth: { status: 'anonymous' },
+    });
+    addButton.click();
+
+    expect(addButton.disabled).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(
+      shadowQuery<HTMLElement>(element, '.add-to-cart-result').textContent,
+    ).toBe('Sign in to add this to your cart.');
+
+    await setShellContext(authenticatedContext);
+    expect(addButton.disabled).toBe(false);
+
+    document.removeEventListener(CART_ITEM_ADD_REQUESTED, listener);
   });
 
   it('renders safe errors for invalid appData and unknown products', async () => {

@@ -3,6 +3,7 @@ import {
   SHELL_CONTRACT_VERSION,
   type ShellContextV1,
 } from '@micro-frontend-lit/micro-app-contract';
+import { createCartItemAddRequestEvent } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { html, LitElement, type PropertyValues } from 'lit';
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -127,6 +128,7 @@ export class ProductDetailsElement extends LitElement {
           productId={productId}
           shellContext={this.shellContext}
           onBack={() => this.requestProductListNavigation()}
+          onAddToCart={(id) => this.requestCartItemAdd(id)}
         />,
       );
     } catch (error) {
@@ -141,6 +143,13 @@ export class ProductDetailsElement extends LitElement {
 
   private requestProductListNavigation() {
     this.dispatchEvent(createMicroAppNavigationRequestEvent('/products'));
+  }
+
+  private requestCartItemAdd(productId: string): boolean {
+    // The shell cancels the event to reject it, which makes dispatchEvent return false.
+    return this.dispatchEvent(
+      createCartItemAddRequestEvent({ productId, quantity: 1 }),
+    );
   }
 }
 

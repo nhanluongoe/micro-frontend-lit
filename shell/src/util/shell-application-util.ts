@@ -37,7 +37,10 @@ export function createShellApplicationMarkup(): string {
           <p class="eyebrow">Plain TypeScript shell</p>
           <h1>Commerce platform</h1>
         </div>
-        <span id="loaded-count" class="version-badge">0 micro-apps loaded</span>
+        <div class="shell-badges">
+          <span id="cart-count" class="version-badge">Cart: 0 items</span>
+          <span id="loaded-count" class="version-badge">0 micro-apps loaded</span>
+        </div>
       </header>
 
       <nav id="shell-navigation" class="shell-navigation" aria-label="Main navigation"></nav>
@@ -193,6 +196,10 @@ export function updateActiveNavigation(
 
 export function formatLoadedCount(loadedCount: number): string {
   return `${loadedCount} micro-app${loadedCount === 1 ? '' : 's'} loaded`;
+}
+
+export function formatCartCount(itemCount: number): string {
+  return `Cart: ${itemCount} item${itemCount === 1 ? '' : 's'}`;
 }
 
 export function createShellContext(authenticated: boolean): ShellContextV1 {

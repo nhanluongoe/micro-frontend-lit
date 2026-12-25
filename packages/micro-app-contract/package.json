@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./commerce": {
+      "types": "./src/commerce.ts",
+      "import": "./src/commerce.ts"
     }
   }
 }

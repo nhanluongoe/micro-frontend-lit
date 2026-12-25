@@ -8,6 +8,14 @@ import {
   type MicroAppManifestV1,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
+  CART_ITEM_ADD_CAPABILITY,
+  CART_ITEM_ADD_REQUESTED,
+  CART_ITEM_UPDATE_CAPABILITY,
+  COMMERCE_CONTRACT_VERSION,
+  createCartItemAddRequestEvent,
+  createCartItemUpdateRequestEvent,
+} from '@micro-frontend-lit/micro-app-contract/commerce';
+import {
   loadMicroApp,
   type LoadedMicroApp,
 } from '@micro-frontend-lit/micro-app-loader';
@@ -283,6 +291,180 @@ describe('ShellApplication', () => {
     expect(root.querySelector('[role="status"]')?.textContent).toContain(
       'is not allowed to request navigation',
     );
+  });
+
+  describe('cart', () => {
+    const cartUrl = 'https://cdn.example.com/shopping-cart/manifest.json';
+    const cartRoute: MicroAppRoute = {
+      appId: 'shopping-cart',
+      path: '/cart',
+      manifestUrl: cartUrl,
+      navigationLabel: 'Cart',
+      createAppData: ({ cart }) => ({ cart }),
+    };
+
+    async function startAtProduct(requests: string[]) {
+      const productDetails = createLoadedMicroApp(
+        createManifest('product-details', requests, [
+          MICRO_APP_APP_DATA_CAPABILITY,
+        ]),
+      );
+      const shoppingCart = createLoadedMicroApp(
+        createManifest(
+          'shopping-cart',
+          [CART_ITEM_UPDATE_CAPABILITY],
+          [MICRO_APP_APP_DATA_CAPABILITY],
+        ),
+      );
+      loadedAppsByUrl.set(productDetailsUrl, productDetails);
+      loadedAppsByUrl.set(cartUrl, shoppingCart);
+      window.history.replaceState(null, '', '/products/headphones-001');
+      const root = getRoot();
+      await createApplication([...createProductRoutes(), cartRoute]).start();
+
+      return {
+        productDetails: productDetails.element,
+        shoppingCart: shoppingCart.element,
+        cartCount: () => root.querySelector('#cart-count')?.textContent,
+        status: () => root.querySelector('[role="status"]')?.textContent,
+        async openCart() {
+          root.querySelector<HTMLAnchorElement>('a[href="/cart"]')?.click();
+          await vi.waitFor(() => {
+            expect(shoppingCart.element.isConnected).toBe(true);
+          });
+        },
+      };
+    }
+
+    const cartWith = (
+      ...items: { productId: string; quantity: number }[]
+    ) => ({ cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items } });
+
+    it('keeps items across navigation and updates the open cart app', async () => {
+      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+
+      const add = () =>
+        shell.productDetails.dispatchEvent(
+          createCartItemAddRequestEvent({
+            productId: 'headphones-001',
+            quantity: 1,
+          }),
+        );
+      expect(add()).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 1 item');
+      expect(add()).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 2 items');
+
+      await shell.openCart();
+      expect(shell.cartCount()).toBe('Cart: 2 items');
+      const firstAppData = shell.shoppingCart.appData;
+      expect(firstAppData).toEqual(
+        cartWith({ productId: 'headphones-001', quantity: 2 }),
+      );
+
+      const update = (quantity: number) =>
+        shell.shoppingCart.dispatchEvent(
+          createCartItemUpdateRequestEvent({
+            productId: 'headphones-001',
+            quantity,
+          }),
+        );
+      expect(update(5)).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 5 items');
+      expect(shell.shoppingCart.appData).toEqual(
+        cartWith({ productId: 'headphones-001', quantity: 5 }),
+      );
+      // Snapshots already handed out never change.
+      expect(firstAppData).toEqual(
+        cartWith({ productId: 'headphones-001', quantity: 2 }),
+      );
+
+      expect(update(0)).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+      expect(shell.shoppingCart.appData).toEqual(cartWith());
+
+      // The detached product app can no longer change the cart.
+      expect(add()).toBe(false);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+      expect(shell.status()).toContain('cannot add cart items while inactive');
+    });
+
+    it('rejects apps without the matching capability', async () => {
+      const shell = await startAtProduct([CART_ITEM_UPDATE_CAPABILITY]);
+
+      expect(
+        shell.productDetails.dispatchEvent(
+          createCartItemAddRequestEvent({
+            productId: 'headphones-001',
+            quantity: 1,
+          }),
+        ),
+      ).toBe(false);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+      expect(shell.status()).toContain('is not allowed to add cart items');
+    });
+
+    it('rejects adds while signed out but still allows updates', async () => {
+      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+      const setSignedIn = (signedIn: boolean) => {
+        const control = getRoot().querySelector<HTMLInputElement>('#signed-in');
+
+        if (!control) {
+          throw new Error('Authentication control was not created.');
+        }
+
+        control.checked = signedIn;
+        control.dispatchEvent(new Event('change'));
+      };
+      const add = () =>
+        shell.productDetails.dispatchEvent(
+          createCartItemAddRequestEvent({
+            productId: 'headphones-001',
+            quantity: 1,
+          }),
+        );
+
+      setSignedIn(false);
+      expect(add()).toBe(false);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+      expect(shell.status()).toContain('Sign in to add items to the cart.');
+
+      setSignedIn(true);
+      expect(add()).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 1 item');
+
+      setSignedIn(false);
+      await shell.openCart();
+      expect(
+        shell.shoppingCart.dispatchEvent(
+          createCartItemUpdateRequestEvent({
+            productId: 'headphones-001',
+            quantity: 0,
+          }),
+        ),
+      ).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+    });
+
+    it('validates requests that were not made with the contract helpers', async () => {
+      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+
+      expect(
+        shell.productDetails.dispatchEvent(
+          new CustomEvent(CART_ITEM_ADD_REQUESTED, {
+            detail: {
+              contractVersion: COMMERCE_CONTRACT_VERSION,
+              productId: 'headphones-001',
+              quantity: -1,
+            },
+            cancelable: true,
+          }),
+        ),
+      ).toBe(false);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+      expect(shell.status()).toContain('whole number from 1 to 99');
+    });
   });
 
   it('rejects a manifest that does not match its shell route registration', async () => {

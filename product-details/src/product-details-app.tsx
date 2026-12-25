@@ -1,17 +1,22 @@
 import type { ShellContextV1 } from '@micro-frontend-lit/micro-app-contract';
 
+import { useState } from 'react';
+
 import { findProduct } from './products';
 
 interface ProductDetailsAppProps {
   productId: string;
   shellContext: ShellContextV1;
   onBack: () => void;
+  /** Returns false when the shell rejects the request. */
+  onAddToCart: (productId: string) => boolean;
 }
 
 export function ProductDetailsApp({
   productId,
   shellContext,
   onBack,
+  onAddToCart,
 }: ProductDetailsAppProps) {
   const product = findProduct(productId);
 
@@ -48,6 +53,13 @@ export function ProductDetailsApp({
           <p className="product-description">{product.description}</p>
           <p className="product-price">{product.price}</p>
           <p className="product-inventory">{product.inventory}</p>
+          {/* The key clears the last result when the shell shows another product. */}
+          <AddToCart
+            key={product.id}
+            productName={product.name}
+            isAuthenticated={isAuthenticated}
+            onAdd={() => onAddToCart(product.id)}
+          />
 
           <h2>Highlights</h2>
           <ul>
@@ -64,6 +76,51 @@ export function ProductDetailsApp({
         </div>
       </div>
     </article>
+  );
+}
+
+interface AddToCartProps {
+  productName: string;
+  isAuthenticated: boolean;
+  onAdd: () => boolean;
+}
+
+function AddToCart({ productName, isAuthenticated, onAdd }: AddToCartProps) {
+  const [result, setResult] = useState<'added' | 'rejected'>();
+  const isRejected = isAuthenticated && result === 'rejected';
+  let message = '';
+
+  if (!isAuthenticated) {
+    message = 'Sign in to add this to your cart.';
+  } else if (result === 'added') {
+    message = `${productName} added to cart.`;
+  } else if (result === 'rejected') {
+    message = `${productName} could not be added.`;
+  }
+
+  return (
+    <div className="add-to-cart">
+      <button
+        className="add-to-cart-button"
+        type="button"
+        disabled={!isAuthenticated}
+        onClick={() => setResult(onAdd() ? 'added' : 'rejected')}
+      >
+        Add to cart
+      </button>
+      <p
+        className={[
+          'add-to-cart-result',
+          !isAuthenticated && 'add-to-cart-result--hint',
+          isRejected && 'add-to-cart-result--error',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        role="status"
+      >
+        {message}
+      </p>
+    </div>
   );
 }
 

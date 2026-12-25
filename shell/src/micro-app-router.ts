@@ -1,3 +1,5 @@
+import type { CartSnapshotV1 } from '@micro-frontend-lit/micro-app-contract/commerce';
+
 import {
   decodePathSegment,
   getPathSegments,
@@ -11,12 +13,17 @@ export interface MicroAppRouteContext {
   url: URL;
 }
 
+export interface MicroAppDataContext extends MicroAppRouteContext {
+  cart: CartSnapshotV1;
+}
+
 export interface MicroAppRoute {
   appId: string;
   path: string;
   manifestUrl: string;
   navigationLabel?: string;
-  createAppData?: (context: MicroAppRouteContext) => unknown;
+  /** Runs when the app is mounted, and again when the cart changes while it is shown. */
+  createAppData?: (context: MicroAppDataContext) => unknown;
 }
 
 export interface MatchedMicroAppRoute extends MicroAppRouteContext {

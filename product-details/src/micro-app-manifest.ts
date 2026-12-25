@@ -5,6 +5,7 @@ import {
   SHELL_CONTRACT_VERSION,
   type MicroAppManifestV1,
 } from '@micro-frontend-lit/micro-app-contract';
+import { CART_ITEM_ADD_CAPABILITY } from '@micro-frontend-lit/micro-app-contract/commerce';
 
 export const MICRO_APP_ID = 'product-details';
 export const MICRO_APP_ELEMENT = 'product-details';
@@ -43,7 +44,7 @@ export function createMicroAppManifest(
     },
     capabilities: {
       consumes: [MICRO_APP_APP_DATA_CAPABILITY, 'auth'],
-      requests: [MICRO_APP_NAVIGATION_CAPABILITY],
+      requests: [MICRO_APP_NAVIGATION_CAPABILITY, CART_ITEM_ADD_CAPABILITY],
     },
   };
 }

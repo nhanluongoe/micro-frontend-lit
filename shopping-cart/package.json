@@ -1,0 +1,27 @@
+{
+  "name": "@micro-frontend-lit/shopping-cart",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@micro-frontend-lit/micro-app-contract": "file:../packages/micro-app-contract",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@micro-frontend-lit/vite-plugin-micro-app-manifest": "file:../packages/vite-plugin-micro-app-manifest",
+    "@types/node": "^26.4.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "jsdom": "^30.0.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.2.2",
+    "vitest": "^4.1.11",
+    "vue-tsc": "^3.4.4"
+  }
+}
