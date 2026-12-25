@@ -44,6 +44,16 @@ describe('CartStore', () => {
     ).toThrow('is not in the cart');
   });
 
+  it('clears every item', () => {
+    const cart = new CartStore();
+    cart.addItem({ productId: 'headphones-001', quantity: 1 });
+    cart.addItem({ productId: 'keyboard-002', quantity: 2 });
+    cart.clear();
+
+    expect(cart.itemCount).toBe(0);
+    expect(cart.createSnapshot().items).toEqual([]);
+  });
+
   it('returns snapshots that cannot be used to change the cart', () => {
     const cart = new CartStore();
     cart.addItem({ productId: 'headphones-001', quantity: 1 });

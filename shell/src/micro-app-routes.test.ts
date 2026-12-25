@@ -15,6 +15,8 @@ describe('shell micro-app routes', () => {
           'https://cdn.example.com/my-profile/manifest.json',
         VITE_SHOPPING_CART_MANIFEST_URL:
           'https://cdn.example.com/shopping-cart/manifest.json',
+        VITE_ORDER_CHECKOUT_MANIFEST_URL:
+          'https://cdn.example.com/order-checkout/manifest.json',
       }),
     ).toEqual([
       {
@@ -34,6 +36,12 @@ describe('shell micro-app routes', () => {
         path: '/cart',
         manifestUrl: 'https://cdn.example.com/shopping-cart/manifest.json',
         navigationLabel: 'Cart',
+        createAppData: expect.any(Function),
+      },
+      {
+        appId: 'order-checkout',
+        path: '/checkout',
+        manifestUrl: 'https://cdn.example.com/order-checkout/manifest.json',
         createAppData: expect.any(Function),
       },
       {

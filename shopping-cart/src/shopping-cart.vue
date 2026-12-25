@@ -81,8 +81,8 @@ async function removeLine(line: CartLine) {
   }
 }
 
-function browseProducts() {
-  host?.dispatchEvent(createMicroAppNavigationRequestEvent('/products'));
+function goTo(path: '/products' | '/checkout') {
+  host?.dispatchEvent(createMicroAppNavigationRequestEvent(path));
 }
 </script>
 
@@ -94,7 +94,7 @@ function browseProducts() {
 
     <div v-else-if="view.lines.length === 0" class="empty-state">
       <p>Your cart is empty.</p>
-      <button class="link-button" type="button" @click="browseProducts">
+      <button class="link-button" type="button" @click="goTo('/products')">
         Browse products
       </button>
     </div>
@@ -163,6 +163,9 @@ function browseProducts() {
       <p v-if="hasUnknownPrice" class="note">
         The subtotal leaves out items with no available price.
       </p>
+      <button class="primary-button" type="button" @click="goTo('/checkout')">
+        Checkout
+      </button>
     </template>
 
     <p v-if="updateError" class="error" role="alert">{{ updateError }}</p>
@@ -289,6 +292,20 @@ h1:focus {
 
 .link-button:hover {
   text-decoration: underline;
+}
+
+.primary-button {
+  justify-self: end;
+  border: 0;
+  border-radius: 0.625rem;
+  padding: 0.75rem 1.25rem;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.primary-button:hover {
+  background: #1d4ed8;
 }
 
 .subtotal {

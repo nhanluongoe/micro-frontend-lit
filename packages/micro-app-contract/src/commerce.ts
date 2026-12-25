@@ -10,10 +10,13 @@ export const COMMERCE_CONTRACT_VERSION = 1 as const;
 export const CART_ITEM_ADD_CAPABILITY = 'cartItemAdd' as const;
 /** Lets an app change the quantity of, or remove, items already in the cart. */
 export const CART_ITEM_UPDATE_CAPABILITY = 'cartItemUpdate' as const;
+/** Lets an app empty the cart, for example once an order is placed. */
+export const CART_CLEAR_CAPABILITY = 'cartClear' as const;
 
 export const CART_ITEM_ADD_REQUESTED = 'cart-item-add-requested' as const;
 export const CART_ITEM_UPDATE_REQUESTED =
   'cart-item-update-requested' as const;
+export const CART_CLEAR_REQUESTED = 'cart-clear-requested' as const;
 
 export const MAX_CART_ITEM_QUANTITY = 99;
 
@@ -33,6 +36,10 @@ export interface CartItemAddRequestedDetailV1 extends CartItemV1 {
 
 /** `quantity` is the new total for the item, not a difference. Zero removes it. */
 export interface CartItemUpdateRequestedDetailV1 extends CartItemV1 {
+  contractVersion: typeof COMMERCE_CONTRACT_VERSION;
+}
+
+export interface CartClearRequestedDetailV1 {
   contractVersion: typeof COMMERCE_CONTRACT_VERSION;
 }
 
@@ -111,6 +118,15 @@ export function parseCartItemUpdateRequestedDetail(
   };
 }
 
+export function parseCartClearRequestedDetail(
+  value: unknown,
+): CartClearRequestedDetailV1 {
+  const subject = 'cart clear request';
+  expectContractVersion(expectRecord(value, subject), subject);
+
+  return { contractVersion: COMMERCE_CONTRACT_VERSION };
+}
+
 export function parseCartSnapshot(value: unknown): CartSnapshotV1 {
   const subject = 'cart snapshot';
   const snapshot = expectRecord(value, subject);
@@ -163,4 +179,10 @@ export function createCartItemUpdateRequestEvent(
       ...item,
     }),
   );
+}
+
+export function createCartClearRequestEvent(): CustomEvent<CartClearRequestedDetailV1> {
+  return createCartRequestEvent(CART_CLEAR_REQUESTED, {
+    contractVersion: COMMERCE_CONTRACT_VERSION,
+  });
 }

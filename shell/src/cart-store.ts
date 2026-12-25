@@ -56,4 +56,8 @@ export class CartStore {
       this.quantities.set(productId, quantity);
     }
   }
+
+  clear(): void {
+    this.quantities.clear();
+  }
 }

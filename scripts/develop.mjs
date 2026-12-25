@@ -6,6 +6,7 @@ const services = [
   { name: 'product-list', directory: 'product-list', url: 'http://127.0.0.1:5175' },
   { name: 'product-details', directory: 'product-details', url: 'http://127.0.0.1:5176' },
   { name: 'shopping-cart', directory: 'shopping-cart', url: 'http://127.0.0.1:5177' },
+  { name: 'order-checkout', directory: 'order-checkout', url: 'http://127.0.0.1:5178' },
   { name: 'shell', directory: 'shell', url: 'http://127.0.0.1:5174' },
 ];
 

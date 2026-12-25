@@ -8,10 +8,12 @@ import {
   type MicroAppManifestV1,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
+  CART_CLEAR_CAPABILITY,
   CART_ITEM_ADD_CAPABILITY,
   CART_ITEM_ADD_REQUESTED,
   CART_ITEM_UPDATE_CAPABILITY,
   COMMERCE_CONTRACT_VERSION,
+  createCartClearRequestEvent,
   createCartItemAddRequestEvent,
   createCartItemUpdateRequestEvent,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
@@ -443,6 +445,36 @@ describe('ShellApplication', () => {
             quantity: 0,
           }),
         ),
+      ).toBe(true);
+      expect(shell.cartCount()).toBe('Cart: 0 items');
+    });
+
+    it('clears the cart only for apps with the capability', async () => {
+      const shell = await startAtProduct([
+        CART_ITEM_ADD_CAPABILITY,
+        CART_CLEAR_CAPABILITY,
+      ]);
+      shell.productDetails.dispatchEvent(
+        createCartItemAddRequestEvent({
+          productId: 'headphones-001',
+          quantity: 2,
+        }),
+      );
+
+      await shell.openCart();
+      expect(
+        shell.shoppingCart.dispatchEvent(createCartClearRequestEvent()),
+      ).toBe(false);
+      expect(shell.cartCount()).toBe('Cart: 2 items');
+      expect(shell.status()).toContain('is not allowed to clear the cart');
+
+      window.history.replaceState(null, '', '/products/headphones-001');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      await vi.waitFor(() => {
+        expect(shell.productDetails.isConnected).toBe(true);
+      });
+      expect(
+        shell.productDetails.dispatchEvent(createCartClearRequestEvent()),
       ).toBe(true);
       expect(shell.cartCount()).toBe('Cart: 0 items');
     });

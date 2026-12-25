@@ -1,0 +1,137 @@
+<section class="checkout" aria-labelledby="checkout-title">
+  @if (placedOrder(); as order) {
+    <h1 #title id="checkout-title" tabindex="-1">Order placed</h1>
+    <div class="panel">
+      <p>
+        {{ order.itemCount }} {{ order.itemCount === 1 ? 'item' : 'items' }},
+        <strong>{{ order.total | currency }}</strong> in total.
+      </p>
+      <p class="note">
+        This is a demo: nothing was charged, and no email was sent to
+        {{ order.email }}.
+      </p>
+      <button class="link-button" type="button" (click)="goTo('/products')">
+        Continue shopping
+      </button>
+    </div>
+  } @else {
+    <h1 #title id="checkout-title" tabindex="-1">Checkout</h1>
+
+    @if (cart().error; as error) {
+      <p class="error" role="alert">{{ error }}</p>
+    } @else if (cart().lines.length === 0) {
+      <div class="panel">
+        <p>There is nothing to check out.</p>
+        <button class="link-button" type="button" (click)="goTo('/products')">
+          Browse products
+        </button>
+      </div>
+    } @else {
+      <div class="layout">
+        <div class="panel">
+          <h2>Delivery details</h2>
+
+          @if (!user()) {
+            <p>Sign in to place your order.</p>
+          } @else {
+            <form
+              #formElement
+              novalidate
+              [formGroup]="form"
+              (ngSubmit)="placeOrder()"
+            >
+              <div class="field">
+                <label for="name">Full name</label>
+                <input
+                  id="name"
+                  formControlName="name"
+                  autocomplete="name"
+                  aria-describedby="name-error"
+                  [attr.aria-invalid]="isInvalid('name')"
+                />
+                <p id="name-error" class="error">
+                  @if (isInvalid('name')) {
+                    Enter your name.
+                  }
+                </p>
+              </div>
+
+              <div class="field">
+                <label for="email">Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  formControlName="email"
+                  autocomplete="email"
+                  aria-describedby="email-error"
+                  [attr.aria-invalid]="isInvalid('email')"
+                />
+                <p id="email-error" class="error">
+                  @if (isInvalid('email')) {
+                    Enter a valid email address.
+                  }
+                </p>
+              </div>
+
+              <div class="field">
+                <label for="address">Delivery address</label>
+                <textarea
+                  id="address"
+                  rows="3"
+                  formControlName="address"
+                  autocomplete="street-address"
+                  aria-describedby="address-error"
+                  [attr.aria-invalid]="isInvalid('address')"
+                ></textarea>
+                <p id="address-error" class="error">
+                  @if (isInvalid('address')) {
+                    Enter a delivery address.
+                  }
+                </p>
+              </div>
+
+              <button
+                class="primary-button"
+                type="submit"
+                [disabled]="hasUnknownPrice()"
+              >
+                Place order
+              </button>
+              @if (orderError()) {
+                <p class="error" role="alert">{{ orderError() }}</p>
+              }
+            </form>
+          }
+        </div>
+
+        <div class="panel">
+          <h2>Order summary</h2>
+          <ul class="lines">
+            @for (line of cart().lines; track line.productId) {
+              <li>
+                <span>{{ line.quantity }} × {{ line.name }}</span>
+                <span>{{
+                  line.total === undefined
+                    ? 'Price unavailable'
+                    : (line.total | currency)
+                }}</span>
+              </li>
+            }
+          </ul>
+          <p class="total">
+            <span>Total</span>
+            <strong>{{ total() | currency }}</strong>
+          </p>
+          @if (hasUnknownPrice()) {
+            <p class="note">
+              Remove items with no available price to place your order.
+            </p>
+          }
+          <button class="link-button" type="button" (click)="goTo('/cart')">
+            Edit cart
+          </button>
+        </div>
+      </div>
+    }
+  }
+</section>

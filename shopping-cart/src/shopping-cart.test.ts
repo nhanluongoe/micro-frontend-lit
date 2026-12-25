@@ -162,6 +162,20 @@ describe('<shopping-cart>', () => {
     expect(listener.mock.calls[0][0].detail.to).toBe('/products');
   });
 
+  it('asks the shell to open checkout', async () => {
+    const element = await mountCart(
+      appDataWith({ productId: 'headphones-001', quantity: 1 }),
+    );
+    const listener = vi.fn();
+    document.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, listener, {
+      once: true,
+    });
+
+    button(element, 'Checkout').click();
+
+    expect(listener.mock.calls[0][0].detail.to).toBe('/checkout');
+  });
+
   it('shows a safe error for invalid appData', async () => {
     const element = await mountCart({ cart: 'nope' });
 

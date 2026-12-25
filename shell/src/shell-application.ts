@@ -4,10 +4,13 @@ import {
   parseMicroAppNavigationRequestedDetail,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
+  CART_CLEAR_CAPABILITY,
+  CART_CLEAR_REQUESTED,
   CART_ITEM_ADD_CAPABILITY,
   CART_ITEM_ADD_REQUESTED,
   CART_ITEM_UPDATE_CAPABILITY,
   CART_ITEM_UPDATE_REQUESTED,
+  parseCartClearRequestedDetail,
   parseCartItemAddRequestedDetail,
   parseCartItemUpdateRequestedDetail,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
@@ -103,6 +106,15 @@ export class ShellApplication {
             ? `Removed ${item.productId} from the cart.`
             : `Changed ${item.productId} to ${item.quantity} in the cart.`,
         );
+      },
+    },
+    [CART_CLEAR_REQUESTED]: {
+      capability: CART_CLEAR_CAPABILITY,
+      action: 'clear the cart',
+      handle: (detail, requestedBy) => {
+        parseCartClearRequestedDetail(detail);
+        this.cart.clear();
+        this.handleCartChanged(`The cart was cleared by ${requestedBy}.`);
       },
     },
   };
