@@ -1,51 +1,54 @@
 import type { MicroAppRoute } from './micro-app-router';
-import { createOptionalRoute } from './util/routes-util';
 
-interface MicroAppEnvironment {
-  readonly VITE_MY_PROFILE_MANIFEST_URL?: string;
-  readonly VITE_ORDER_CHECKOUT_MANIFEST_URL?: string;
-  readonly VITE_PRODUCT_DETAILS_MANIFEST_URL?: string;
-  readonly VITE_PRODUCT_LIST_MANIFEST_URL?: string;
-  readonly VITE_SHOPPING_CART_MANIFEST_URL?: string;
-}
-
+/** Every page of the shop. The addresses come from the shell's .env files. */
 export function createMicroAppRoutes(
-  environment: MicroAppEnvironment,
+  environment: Partial<ImportMetaEnv>,
 ): MicroAppRoute[] {
-  return [
-    createOptionalRoute(environment.VITE_PRODUCT_LIST_MANIFEST_URL, {
+  const routes = [
+    {
       appId: 'product-list',
       path: '/products',
-      navigationLabel: 'Products',
+      manifestUrl: environment.VITE_PRODUCT_LIST_MANIFEST_URL,
+      label: 'Products',
+      inNavigation: true,
       inPurchaseFlow: true,
-    }),
-    createOptionalRoute(environment.VITE_PRODUCT_DETAILS_MANIFEST_URL, {
+    },
+    {
       appId: 'product-details',
       path: '/products/:productId',
-      mapLabel: 'Product details',
+      manifestUrl: environment.VITE_PRODUCT_DETAILS_MANIFEST_URL,
+      label: 'Product details',
       inPurchaseFlow: true,
-      createAppData: ({ params }) => ({
-        productId: params.productId,
-      }),
-    }),
-    createOptionalRoute(environment.VITE_SHOPPING_CART_MANIFEST_URL, {
+      createAppData: ({ params }) => ({ productId: params.productId }),
+    },
+    {
       appId: 'shopping-cart',
       path: '/cart',
-      navigationLabel: 'Cart',
+      manifestUrl: environment.VITE_SHOPPING_CART_MANIFEST_URL,
+      label: 'Cart',
+      inNavigation: true,
       inPurchaseFlow: true,
       createAppData: ({ cart }) => ({ cart }),
-    }),
-    createOptionalRoute(environment.VITE_ORDER_CHECKOUT_MANIFEST_URL, {
+    },
+    {
       appId: 'order-checkout',
       path: '/checkout',
-      mapLabel: 'Checkout',
+      manifestUrl: environment.VITE_ORDER_CHECKOUT_MANIFEST_URL,
+      label: 'Checkout',
       inPurchaseFlow: true,
       createAppData: ({ cart }) => ({ cart }),
-    }),
-    createOptionalRoute(environment.VITE_MY_PROFILE_MANIFEST_URL, {
+    },
+    {
       appId: 'my-profile',
       path: '/profile',
-      navigationLabel: 'My profile',
-    }),
-  ].filter((route): route is MicroAppRoute => route !== undefined);
+      manifestUrl: environment.VITE_MY_PROFILE_MANIFEST_URL,
+      label: 'My profile',
+      inNavigation: true,
+    },
+  ] satisfies (Omit<MicroAppRoute, 'manifestUrl'> & { manifestUrl?: string })[];
+
+  // Leave out a route whose address is not set.
+  return routes.flatMap(({ manifestUrl, ...route }) =>
+    manifestUrl ? [{ ...route, manifestUrl }] : [],
+  );
 }

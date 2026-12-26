@@ -3,10 +3,10 @@ import { createMicroAppNavigationRequestEvent } from '@micro-frontend-lit/micro-
 import {
   createCartItemUpdateRequestEvent,
   MAX_CART_ITEM_QUANTITY,
+  type CartSnapshotV1,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { computed, nextTick, ref, useHost, useTemplateRef } from 'vue';
 
-import { parseShoppingCartAppData } from './app-data';
 import { findProduct, formatPrice } from './products';
 
 interface CartLine {
@@ -17,45 +17,35 @@ interface CartLine {
   priceInCents?: number;
 }
 
-const props = defineProps<{ appData?: unknown }>();
+/** Set by the shell. */
+const props = defineProps<{ appData?: { cart: CartSnapshotV1 } }>();
 const host = useHost();
 const title = useTemplateRef<HTMLHeadingElement>('title');
 const updateError = ref('');
 
 // The shell owns the cart. It assigns new appData after each change, and this
 // recomputes, so there is no local copy of the quantities to keep in step.
-const view = computed((): { lines: CartLine[]; error?: string } => {
-  try {
-    const { cart } = parseShoppingCartAppData(props.appData);
+const lines = computed(() =>
+  (props.appData?.cart.items ?? []).map(({ productId, quantity }): CartLine => {
+    const product = findProduct(productId);
 
     return {
-      lines: cart.items.map(({ productId, quantity }) => {
-        const product = findProduct(productId);
-
-        return {
-          productId,
-          quantity,
-          name: product?.name ?? productId,
-          priceInCents: product?.priceInCents,
-        };
-      }),
+      productId,
+      quantity,
+      name: product?.name ?? productId,
+      priceInCents: product?.priceInCents,
     };
-  } catch (error) {
-    return {
-      lines: [],
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
-});
+  }),
+);
 
 const subtotalInCents = computed(() =>
-  view.value.lines.reduce(
+  lines.value.reduce(
     (total, line) => total + (line.priceInCents ?? 0) * line.quantity,
     0,
   ),
 );
 const hasUnknownPrice = computed(() =>
-  view.value.lines.some((line) => line.priceInCents === undefined),
+  lines.value.some((line) => line.priceInCents === undefined),
 );
 
 function requestQuantity(line: CartLine, quantity: number): boolean {
@@ -90,9 +80,7 @@ function goTo(path: '/products' | '/checkout') {
   <section class="shopping-cart" aria-labelledby="cart-title">
     <h1 id="cart-title" ref="title" tabindex="-1">Your cart</h1>
 
-    <p v-if="view.error" class="error" role="alert">{{ view.error }}</p>
-
-    <div v-else-if="view.lines.length === 0" class="empty-state">
+    <div v-if="lines.length === 0" class="empty-state">
       <p>Your cart is empty.</p>
       <button class="link-button" type="button" @click="goTo('/products')">
         Browse products
@@ -101,7 +89,7 @@ function goTo(path: '/products' | '/checkout') {
 
     <div v-else class="layout">
       <ul class="lines">
-        <li v-for="line in view.lines" :key="line.productId" class="line">
+        <li v-for="line in lines" :key="line.productId" class="line">
           <div class="line-product">
             <h2>{{ line.name }}</h2>
             <p>

@@ -1,10 +1,6 @@
+// React's hot reload needs this first. It is empty in a build.
+import '@vitejs/plugin-react/preamble';
+
 import { MyProfileElement } from './my-profile.element';
-import { MICRO_APP_ELEMENT } from './micro-app-manifest';
-import './main.css';
 
-// Guard against duplicate registration during HMR or repeated host imports.
-if (!customElements.get(MICRO_APP_ELEMENT)) {
-  customElements.define(MICRO_APP_ELEMENT, MyProfileElement);
-}
-
-export { MyProfileElement } from './my-profile.element';
+customElements.define('my-profile', MyProfileElement);

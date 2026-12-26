@@ -30,7 +30,6 @@
       const profile = document.querySelector('my-profile');
 
       profile.shellContext = {
-        contractVersion: 1,
         identity: {
           user: {
             id: 'user-123',
@@ -39,7 +38,6 @@
           },
         },
         auth: { status: 'authenticated' },
-        permissions: ['profile:read'],
       };
     </script>
   </body>

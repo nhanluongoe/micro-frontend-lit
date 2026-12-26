@@ -1,12 +1,11 @@
-export function getRequiredElement<T extends Element>(
+export function getElement<T extends HTMLElement = HTMLElement>(
   root: ParentNode,
   selector: string,
-  errorMessage: string,
 ): T {
   const element = root.querySelector<T>(selector);
 
   if (!element) {
-    throw new Error(errorMessage);
+    throw new Error(`Unable to find ${selector}.`);
   }
 
   return element;

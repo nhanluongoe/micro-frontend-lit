@@ -34,10 +34,7 @@
 
     <script type="module">
       import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
-      import {
-        CART_ITEM_UPDATE_REQUESTED,
-        COMMERCE_CONTRACT_VERSION,
-      } from '@micro-frontend-lit/micro-app-contract/commerce';
+      import { CART_ITEM_UPDATE_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
       import './src/main.ts';
 
       const shoppingCart = document.querySelector('shopping-cart');
@@ -45,9 +42,7 @@
 
       // Stand in for the shell: own the items and supply a new snapshot on change.
       function setItems(items) {
-        shoppingCart.appData = {
-          cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items },
-        };
+        shoppingCart.appData = { cart: { items } };
       }
 
       setItems([

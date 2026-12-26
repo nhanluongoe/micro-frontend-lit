@@ -1,26 +1,23 @@
 import {
   MICRO_APP_NAVIGATION_REQUESTED,
-  SHELL_CONTRACT_VERSION,
   type ShellContextV1,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
   CART_CLEAR_REQUESTED,
-  COMMERCE_CONTRACT_VERSION,
   type CartItemV1,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
 type OrderCheckout = HTMLElementTagNameMap['order-checkout'];
 
 const authenticatedContext: ShellContextV1 = {
-  contractVersion: SHELL_CONTRACT_VERSION,
   identity: {
     user: { id: 'user-123', name: 'Jane Doe', email: 'jane@example.com' },
   },
   auth: { status: 'authenticated' },
-  permissions: [],
 };
 const anonymousContext: ShellContextV1 = {
   ...authenticatedContext,
@@ -29,7 +26,7 @@ const anonymousContext: ShellContextV1 = {
 };
 
 function appDataWith(...items: CartItemV1[]) {
-  return { cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items } };
+  return { cart: { items } };
 }
 
 function mountPoint(element: OrderCheckout): Element | null | undefined {
@@ -83,7 +80,7 @@ function click(element: OrderCheckout, label: string) {
 }
 
 async function mountCheckout(
-  appData: unknown,
+  appData: ReturnType<typeof appDataWith>,
   shellContext = authenticatedContext,
 ): Promise<OrderCheckout> {
   const element = document.createElement('order-checkout');
@@ -128,7 +125,7 @@ describe('<order-checkout>', () => {
     await vi.waitFor(() => expect(text(element)).toContain('Order placed'));
     document.removeEventListener(CART_CLEAR_REQUESTED, listener);
 
-    expect(details).toEqual([{ contractVersion: COMMERCE_CONTRACT_VERSION }]);
+    expect(details).toEqual([null]);
     expect(text(element)).toContain('2 items, $258.00 in total');
     expect(root(element).activeElement?.id).toBe('checkout-title');
   });
@@ -196,7 +193,7 @@ describe('<order-checkout>', () => {
     ).toBe(true);
   });
 
-  it('handles an empty cart and invalid appData', async () => {
+  it('links an empty cart back to the products', async () => {
     const element = await mountCheckout(appDataWith());
     const listener = vi.fn();
     document.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, listener, {
@@ -205,11 +202,6 @@ describe('<order-checkout>', () => {
 
     click(element, 'Browse products');
     expect(listener.mock.calls[0][0].detail.to).toBe('/products');
-
-    element.appData = { cart: 'nope' };
-    await vi.waitFor(() => {
-      expect(text(element)).toContain('Invalid cart snapshot');
-    });
   });
 
   it('mounts again with the newest appData when reattached', async () => {
@@ -223,5 +215,12 @@ describe('<order-checkout>', () => {
 
     await vi.waitFor(() => expect(text(element)).toContain('4K Monitor'));
     expect(mountPoint(element)?.childElementCount).toBe(1);
+  });
+
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([
+      MICRO_APP_NAVIGATION_REQUESTED,
+      CART_CLEAR_REQUESTED,
+    ]);
   });
 });

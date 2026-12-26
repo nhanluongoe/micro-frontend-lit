@@ -5,25 +5,15 @@ import {
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
-async function mountProductList(
-  stylesheetOutcome: 'load' | 'error' = 'load',
-) {
+async function mountProductList() {
   const element = document.createElement('product-list');
 
   await act(async () => {
     document.body.append(element);
     await element.updateComplete;
-
-    const stylesheet = shadowQuery<HTMLLinkElement>(
-      element,
-      'link[rel="stylesheet"]',
-    );
-    stylesheet.dispatchEvent(new Event(stylesheetOutcome));
-
-    await element.updateComplete;
-    await Promise.resolve();
   });
 
   return element;
@@ -67,23 +57,14 @@ describe('<product-list>', () => {
 
     expect(listener).toHaveBeenCalledOnce();
     expect(receivedEvents[0].detail).toEqual({
-      contractVersion: 1,
       to: '/products/headphones-001',
     });
     expect(receivedEvents[0].bubbles).toBe(true);
     expect(receivedEvents[0].composed).toBe(true);
     expect(receivedEvents[0].cancelable).toBe(true);
-
   });
 
-  it('reports a stylesheet loading failure without mounting React', async () => {
-    const element = await mountProductList('error');
-
-    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
-      'Unable to load the product list styles.',
-    );
-    expect(
-      element.shadowRoot?.querySelector('#product-list-root')?.textContent,
-    ).toBe('');
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([MICRO_APP_NAVIGATION_REQUESTED]);
   });
 });

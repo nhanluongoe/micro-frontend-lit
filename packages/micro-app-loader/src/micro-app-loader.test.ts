@@ -1,94 +1,97 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadMicroApp } from './micro-app-loader';
 
+const source = {
+  appId: 'test-app',
+  manifestUrl: 'https://registry.example.com/test-app.json',
+};
 const manifest = {
-  manifestVersion: 1,
+  contractVersion: 1,
   id: 'test-app',
   version: '0.1.0',
   element: 'test-micro-app',
-  shellContract: {
-    name: 'commerce-shell',
-    version: 1,
-  },
-  assets: {
-    javascript: './src/main.ts',
-    styles: ['./src/main.css'],
-  },
-  capabilities: {
-    consumes: ['identity', 'auth'],
-    requests: [],
-  },
+  entry: './main.js',
+  requests: [],
+  builtWith: ['Lit'],
 };
 
-function createManifestResponse() {
-  return {
-    ok: true,
-    status: 200,
-    statusText: 'OK',
-    url: 'https://cdn.example.com/test-app/micro-app-manifest.json',
-    json: async () => manifest,
-  } as Response;
+function serveManifest(body: unknown, init: Partial<Response> = {}) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      // The server redirected to another address.
+      url: 'https://cdn.example.com/test-app/micro-app-manifest.json',
+      json: async () => body,
+      ...init,
+    })),
+  );
 }
 
 describe('loadMicroApp', () => {
-  it('validates before import, resolves assets, and creates the declared element', async () => {
-    const fetcher = vi.fn(async () => createManifestResponse());
-    const validateManifest = vi.fn();
-    const onStage = vi.fn();
-    const importModule = vi.fn(async () => {
-      if (!customElements.get(manifest.element)) {
-        customElements.define(manifest.element, class extends HTMLElement {});
-      }
+  const importModule = vi.fn();
+  const onStage = vi.fn();
+  const load = () => loadMicroApp(source, { importModule, onStage });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    serveManifest(manifest);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // This comes first, because an element cannot be unregistered.
+  it('fails when the module does not register its element', async () => {
+    await expect(load()).rejects.toThrow('did not register <test-micro-app>');
+  });
+
+  it('fetches, checks, imports, and creates the element', async () => {
+    importModule.mockImplementation(async () => {
+      customElements.define('test-micro-app', class extends HTMLElement {});
     });
 
-    const loaded = await loadMicroApp(
-      'https://registry.example.com/test-app.json',
-      {
-        fetcher,
-        importModule,
-        onStage,
-        validateManifest,
-      },
-    );
+    const loaded = await load();
 
-    expect(fetcher).toHaveBeenCalledWith(
-      'https://registry.example.com/test-app.json',
-      {
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-      },
-    );
-    expect(validateManifest).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith(source.manifestUrl, {
+      cache: 'no-store',
+    });
     expect(onStage.mock.calls.flat()).toEqual([
       'fetch-manifest',
       'check-manifest',
       'import-module',
     ]);
+    // Relative to where the manifest was found, not where it was requested.
     expect(importModule).toHaveBeenCalledWith(
-      'https://cdn.example.com/test-app/src/main.ts',
+      'https://cdn.example.com/test-app/main.js',
     );
-    expect(loaded.assets.styles).toEqual([
-      'https://cdn.example.com/test-app/src/main.css',
-    ]);
     expect(loaded.element.localName).toBe('test-micro-app');
   });
 
-  it('does not execute the module when optional shell policy validation fails', async () => {
-    const importModule = vi.fn(async () => undefined);
-    const onStage = vi.fn();
+  it('reports a manifest it cannot fetch', async () => {
+    serveManifest(undefined, {
+      ok: false,
+      status: 404,
+      statusText: 'Not Found',
+    });
 
-    await expect(
-      loadMicroApp('https://example.com/manifest.json', {
-        fetcher: async () => createManifestResponse(),
-        importModule,
-        onStage,
-        validateManifest: () => {
-          throw new Error('Incompatible app contract.');
-        },
-      }),
-    ).rejects.toThrow('Incompatible app contract');
+    await expect(load()).rejects.toThrow('404 Not Found');
+    expect(onStage).toHaveBeenLastCalledWith('fetch-manifest');
+  });
 
+  it.each([
+    [{ ...manifest, id: 'other-app' }, 'expected test-app, received other-app'],
+    [{ ...manifest, contractVersion: 2 }, 'contractVersion must be 1'],
+    [{ ...manifest, element: 'nohyphen' }, 'valid custom-element name'],
+    [{ ...manifest, requests: 'navigation' }, 'requests must be an array'],
+    [{ ...manifest, entry: '' }, 'entry must be a non-empty string'],
+    [undefined, 'Unsupported micro-app manifest'],
+  ])('runs no code when the manifest is wrong: %j', async (body, message) => {
+    serveManifest(body);
+
+    await expect(load()).rejects.toThrow(message);
     expect(importModule).not.toHaveBeenCalled();
     expect(onStage).toHaveBeenLastCalledWith('check-manifest');
   });

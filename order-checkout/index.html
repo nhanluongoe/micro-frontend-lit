@@ -34,23 +34,17 @@
 
     <script type="module">
       import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
-      import {
-        CART_CLEAR_REQUESTED,
-        COMMERCE_CONTRACT_VERSION,
-      } from '@micro-frontend-lit/micro-app-contract/commerce';
+      import { CART_CLEAR_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
       import './src/main.ts';
 
       const orderCheckout = document.querySelector('order-checkout');
       const eventLog = document.querySelector('#event-log');
 
       function setItems(items) {
-        orderCheckout.appData = {
-          cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items },
-        };
+        orderCheckout.appData = { cart: { items } };
       }
 
       orderCheckout.shellContext = {
-        contractVersion: 1,
         identity: {
           user: {
             id: 'user-123',
@@ -59,7 +53,6 @@
           },
         },
         auth: { status: 'authenticated' },
-        permissions: [],
       };
       setItems([
         { productId: 'headphones-001', quantity: 1 },

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createFrameworkIcon } from './framework-icon';
 
-const iconFor = (builtWith?: string[]) =>
+const iconFor = (builtWith: string[]) =>
   createFrameworkIcon({ builtWith } as MicroAppManifestV1);
 
 describe('createFrameworkIcon', () => {
@@ -14,8 +14,7 @@ describe('createFrameworkIcon', () => {
     expect(new Set(icons.map((icon) => icon?.innerHTML)).size).toBe(3);
   });
 
-  it('draws nothing for other frameworks or none', () => {
+  it('draws nothing for other frameworks', () => {
     expect(iconFor(['Svelte'])).toBeUndefined();
-    expect(iconFor()).toBeUndefined();
   });
 });

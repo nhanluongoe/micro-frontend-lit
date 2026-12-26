@@ -4,6 +4,15 @@ A small example of a micro-frontend architecture. A plain TypeScript **shell** o
 
 The demo is a small shop with a product list, a product details page, a cart, a checkout and a profile page.
 
+To try it, with [a recent Node](#running-it-locally):
+
+```sh
+npm run setup
+npm run dev
+```
+
+Then open <http://127.0.0.1:5174>. The page explains itself as you use it: it draws which app is mounted, how it got there, and every message between it and the shell.
+
 This README has four main parts:
 
 1. [Architecture](#architecture): the pieces, and then how each one works.
@@ -12,6 +21,23 @@ This README has four main parts:
 4. [Communication](#communication): how data travels between the shell and a micro-app, and from one micro-app to another.
 
 After those come [Running it locally](#running-it-locally), [Adding a micro-app](#adding-a-micro-app) and [Current state](#current-state).
+
+## Reading the code
+
+Read these in order. Each step needs only the ones before it.
+
+| | File | What it shows |
+| --- | --- | --- |
+| 1 | `shell/src/micro-app-routes.ts` | Which micro-app belongs to which URL, and what data it gets |
+| 2 | `shell/src/shell-application.ts` | The whole shell. `supplyData()` is the only way in to a micro-app, and `handleRequest()` the only way out |
+| 3 | `shell/src/request-handlers.ts` | Everything a micro-app can ask for, and the shell's rules |
+| 4 | `packages/micro-app-loader/src/micro-app-loader.ts` | From a manifest's address to an element: fetch, check, import, create |
+| 5 | `packages/micro-app-contract/src/` | What both sides agree on: `manifest.ts`, `context.ts`, `navigation.ts` and `commerce.ts` |
+| 6 | `product-details/src/product-details.element.tsx` | A micro-app from its own side, with properties coming in and events going out |
+| 7 | `shopping-cart/src/shopping-cart.vue` and `order-checkout/src/order-checkout.element.ts` | The same job in Vue and in Angular |
+| 8 | `product-details/manifest.json` and `packages/vite-plugin-micro-app-manifest/src/` | What a micro-app says about itself, and how that is published |
+
+You can skip `shell/src/architecture-view/`. It draws the route map and the explanations on the page. The shell reports each step to it and never reads anything back.
 
 ## Architecture
 
@@ -48,9 +74,9 @@ Three rules hold everywhere:
 | `order-checkout/` | Micro-app for `/checkout`, built with Angular | 5178 |
 | `my-profile/` | Micro-app for `/profile` | 5173 |
 | `packages/micro-app-loader/` | Fetches a manifest, imports the module, creates the element | |
-| `packages/micro-app-contract/` | Shared types and constants, plus validation of manifests, navigation requests and cart requests | |
-| `packages/vite-plugin-micro-app-manifest/` | Vite plugin that serves and builds each app's `micro-app-manifest.json` | |
-| `scripts/develop.mjs` | Starts all six dev servers together | |
+| `packages/micro-app-contract/` | Shared types and event names, plus the checks on manifests and requests | |
+| `packages/vite-plugin-micro-app-manifest/` | Vite plugin that turns a project into a micro-app: publishes its manifest, and sets up its dev server and build | |
+| `scripts/` | Starts all six dev servers together, and runs an npm command in every folder | |
 
 Each folder has its own `package.json` and lockfile. There is no npm workspace: shared packages are linked with `file:` dependencies.
 
@@ -76,40 +102,42 @@ Routes are defined in `shell/src/micro-app-routes.ts`:
 | `/checkout` | `order-checkout` | No |
 | `/profile` | `my-profile` | Yes |
 
-- `/` redirects to `/products` when that route is configured.
-- Static segments win over parameters, so `/products/featured` would beat `/products/:productId`.
-- Invalid, duplicate and ambiguous routes throw an error when the shell starts.
-- `navigationLabel` makes the route a link. `mapLabel` names a route without one, and `inPurchaseFlow` draws the arrows between steps.
+- `/` redirects to `/products`.
+- The first route that matches wins, so list a fixed path such as `/products/featured` before `/products/:productId`.
+- `label` names the route, and `inNavigation` makes that name a link. `inPurchaseFlow` draws the arrows between steps.
 - `createAppData` builds the data that a route passes to its micro-app. See [Shell to micro-app](#shell-to-micro-app).
+- A route is left out when the address of its manifest is not set.
 
 #### The manifest
 
-Each micro-app describes itself in `src/micro-app-manifest.ts`. The Vite plugin turns that into `micro-app-manifest.json` in two forms:
-
-- **In development**, the dev server answers `/micro-app-manifest.json` with asset paths that point at source files, such as `./src/development.ts`.
-- **In a build**, the file is written to `dist/` with paths to the built files.
-
-The plugin validates the manifest when Vite starts, so a mistake stops the dev server or build. This is the built manifest for `product-details`:
+Each micro-app describes itself in a `manifest.json` in its own folder. This is `product-details/manifest.json`:
 
 ```json
 {
-  "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "product-details",
   "version": "0.1.0",
   "element": "product-details",
-  "builtWith": ["Lit", "React"],
-  "shellContract": { "name": "commerce-shell", "version": 1 },
-  "assets": { "javascript": "./main.js", "styles": ["./main.css"] },
-  "capabilities": {
-    "consumes": ["appData", "auth"],
-    "requests": ["navigation", "cartItemAdd"]
-  }
+  "entry": "./main.js",
+  "requests": ["micro-app-navigation-requested", "cart-item-add-requested"],
+  "builtWith": ["Lit", "React"]
 }
 ```
 
-- `capabilities.requests` lists the [actions](#what-a-micro-app-can-ask-for) the app may ask for. The shell enforces it.
-- `capabilities.consumes` lists the data the app uses. `appData` is required if the route supplies data. `identity` and `auth` are descriptive only: the shell gives the full context to every micro-app, whatever its manifest says.
-- `builtWith` is descriptive and optional. The shell shows it, and picks the app's colour and icon from it. React, Vue and Angular have both. Anything else gets a neutral colour and no icon.
+- `contractVersion` is the version of the [shared contract](#the-shared-contract) the app was written for. The loader refuses any it does not know.
+- `id` must equal the `appId` of the app's route.
+- `version` is the app's own version. The shell only displays it.
+- `element` is the custom element that the module registers. Its name must contain a hyphen. Here it is always the same as the `id`.
+- `entry` is the module to import, relative to the published manifest.
+- `requests` lists the events the app may send. The shell [refuses any others](#how-the-shell-handles-a-request).
+- `builtWith` is for display. The shell picks the app's colour and icon from it. React, Vue and Angular have both. Anything else gets a neutral colour and no icon.
+
+The Vite plugin publishes this file as `micro-app-manifest.json`, which is the address the shell fetches:
+
+- **In a build**, it is written to `dist/` unchanged, beside the module it names.
+- **In development**, the dev server answers with the same manifest, except that `entry` points at the source, `./src/main.ts`.
+
+The plugin checks the manifest when Vite starts, so a mistake stops the dev server or build. It also gives every micro-app the same server and build settings: a fixed port, access for the shell's origin, and one JavaScript file with a fixed name.
 
 #### How a micro-app gets on the page
 
@@ -119,19 +147,19 @@ sequenceDiagram
     participant L as micro-app-loader
     participant M as Micro-app server
     S->>S: Match the URL to a route
-    S->>L: loadMicroApp(manifestUrl)
+    S->>L: loadMicroApp(route)
     L->>M: Fetch the manifest
-    L->>L: Validate the manifest
-    L->>S: validateManifest (id and appData check)
-    L->>M: Import the JavaScript module
-    M-->>L: Module calls customElements.define()
+    M-->>L: micro-app-manifest.json
+    L->>L: Check the contract version, shape and ID
+    L->>M: Import the module
+    M-->>L: main.js, which calls customElements.define()
     L-->>S: Manifest and new element
     S->>S: Set shellContext and appData, then attach
 ```
 
 1. **Match.** `matchMicroAppRoute` finds the route for the current URL. Micro-apps load only when their route is first visited.
-2. **Fetch and validate.** The loader fetches the manifest with `cache: 'no-store'` and checks its shape. The shell then checks that the manifest `id` equals the route's `appId`, and that the app declares `appData` if the route supplies data. All of this happens before any of the micro-app's code runs.
-3. **Import.** Asset paths are resolved against the manifest's final URL, and only `http:` and `https:` are accepted. The loader waits up to 5 seconds for the element to be registered.
+2. **Fetch and check.** The loader fetches the manifest with `cache: 'no-store'`. It checks the contract version, the shape, and that the `id` equals the route's `appId`. All of this happens before any of the micro-app's code runs.
+3. **Import.** The entry's address is resolved against the manifest's final URL. The module registers its element as it runs, so if the element is missing once the import is done, the load fails.
 4. **Mount.** The shell sets the element's properties first and attaches it second, so the first render has its data.
 5. **Reuse.** The shell keeps one element per app. Leaving a route detaches the element, and returning attaches the same one. The React, Vue or Angular tree inside it is unmounted and rebuilt each time.
 
@@ -141,9 +169,10 @@ If a load fails, the shell shows an error card in place of the app, and marks th
 
 #### Styles
 
-Each element around a React app loads its own stylesheet through a `<link>` in its shadow root, then mounts React once the stylesheet has loaded. The URL is resolved from the module (`import.meta.url`), so it points at the micro-app's server and not the shell's. The loader also resolves `assets.styles` from the manifest, but nothing uses the result.
+Every micro-app keeps its CSS inside its JavaScript, so there is no stylesheet to load, wait for or find on another server. It ends up in the app's shadow root:
 
-The Vue and Angular apps have no stylesheet file, so their manifests list none. Their CSS is compiled into the JavaScript, and the framework adds it to the shadow root.
+- The React apps import `main.css?inline` as text and give it to Lit, as `static styles`.
+- Vue and Angular compile a component's styles and add them themselves.
 
 A shadow root keeps the shell's rules out, but CSS custom properties are inherited through it. The shell uses this to share a few design tokens, defined in `shell/src/styles.css`:
 
@@ -169,11 +198,16 @@ The shell draws its own architecture around the shop. Colour means ownership: ev
 
 Turn off **Architecture view** to see only the shop.
 
-| File in `shell/src/` | What it does |
+The code for this is in `shell/src/architecture-view/`:
+
+| File | What it does |
 | --- | --- |
+| `architecture-view.ts` | The one entry point. The shell calls it at each step |
 | `route-map.ts` | Draws the slots and their states |
-| `shell-inspector.ts` | Draws the timings, messages and permissions |
+| `shell-inspector.ts` | Draws the timings, messages and allowed requests |
 | `activation-trace.ts` | Records when each step starts and ends |
+
+The route map is also the shop's navigation. The rest is only explanation.
 
 ## State
 
@@ -186,7 +220,7 @@ Shared state has one owner, the shell. A micro-app receives it as data and keeps
 | Current route | The browser's URL | `appData`, if the route has `createAppData` | As long as the URL |
 | Sign-in | The "Signed in" switch | `shellContext` | Until refresh, which signs in again |
 | Cart | `CartStore`, in `shell/src/cart-store.ts` | A snapshot in `appData`, on `/cart` and `/checkout` | Until refresh |
-| Loaded micro-apps | One element per app, in `ShellApplication` | Nothing | Until refresh |
+| Loaded micro-apps | One element per app, in `shell/src/shell-application.ts` | Nothing | Until refresh |
 
 #### Sign-in
 
@@ -194,14 +228,12 @@ The switch changes between a hard-coded user, Jane Doe, and signed out. The shel
 
 ```ts
 {
-  contractVersion: 1,
   identity: { user: { id, name, email } }, // user is null when signed out
   auth: { status: 'authenticated' },       // or 'anonymous'
-  permissions: [],
 }
 ```
 
-This is a demonstration, not real authentication. There is no login, token or server, and `permissions` is always empty.
+This is a demonstration, not real authentication. There is no login, token or server.
 
 #### Cart
 
@@ -230,12 +262,12 @@ A micro-app never changes shared state itself. It sends a **request**, and the s
 
 ### What a micro-app can ask for
 
-| Action | Event | Created with | Capability needed in `requests` | Sent by |
-| --- | --- | --- | --- | --- |
-| Change the URL | `micro-app-navigation-requested` | `createMicroAppNavigationRequestEvent` | `navigation` | All except `my-profile` |
-| Add items to the cart | `cart-item-add-requested` | `createCartItemAddRequestEvent` | `cartItemAdd` | `product-details` |
-| Change or remove items in the cart | `cart-item-update-requested` | `createCartItemUpdateRequestEvent` | `cartItemUpdate` | `shopping-cart` |
-| Empty the cart | `cart-clear-requested` | `createCartClearRequestEvent` | `cartClear` | `order-checkout` |
+| Action | Event | Created with | Sent by |
+| --- | --- | --- | --- |
+| Change the URL | `micro-app-navigation-requested` | `createMicroAppNavigationRequestEvent` | All except `my-profile` |
+| Add items to the cart | `cart-item-add-requested` | `createCartItemAddRequestEvent` | `product-details` |
+| Change or remove items in the cart | `cart-item-update-requested` | `createCartItemUpdateRequestEvent` | `shopping-cart` |
+| Empty the cart | `cart-clear-requested` | `createCartClearRequestEvent` | `order-checkout` |
 
 ### How the shell handles a request
 
@@ -250,8 +282,8 @@ const accepted = this.dispatchEvent(
 The shell then goes through the same steps for every request:
 
 1. **Is the app active?** Only the micro-app currently shown may ask.
-2. **Is it allowed?** Its manifest must declare the capability.
-3. **Is the request valid?** The shell checks the event's data again, and applies the rules below.
+2. **Is it allowed?** Its manifest must list the event in `requests`.
+3. **Is the request valid?** The shell checks the event's data, and applies the rules below.
 4. **Answer.** If everything passes, the shell makes the change. If not, it calls `preventDefault()`, so `dispatchEvent` returns `false`, and the reason appears in the status line and under **Messages**.
 
 Cart changes finish before `dispatchEvent` returns, so the element already has its new `appData` by then. This is why the checkout app reads the order before it asks to empty the cart.
@@ -278,8 +310,7 @@ this.dispatchEvent(createMicroAppNavigationRequestEvent('/products/headphones-00
 | --- | --- |
 | A route opens, from a link, the back button or a request | Sets `shellContext` and `appData`, then attaches the element |
 | The user leaves the route | Detaches the element and keeps it |
-| The "Signed in" switch changes | Sets a new `shellContext` on every loaded element |
-| The cart changes | Calls the active route's `createAppData` again and sets the result on the app being shown. Others get theirs when they are next mounted |
+| The "Signed in" switch or the cart changes | Sets both properties again on the app being shown. Others get theirs when they are next shown |
 
 ## Communication
 
@@ -294,7 +325,7 @@ this.dispatchEvent(createMicroAppNavigationRequestEvent('/products/headphones-00
 The shell sets two properties:
 
 - **`shellContext`** is the same for every micro-app, and carries the [sign-in state](#sign-in). `product-list` and `shopping-cart` receive it but do not use it.
-- **`appData`** depends on the route. A route builds it with `createAppData`, from the path parameters, the URL and a cart snapshot. Product details gets `{ productId }`, and the cart and checkout get `{ cart }`. The micro-app validates it, because it comes from outside.
+- **`appData`** depends on the route. A route builds it with `createAppData`, from the path parameters, the URL and a cart snapshot. Product details gets `{ productId }`, and the cart and checkout get `{ cart }`. Micro-apps trust what the shell gives them. The shell does not trust them in return, and checks every manifest and request.
 
 The shell always assigns a new object and never edits the old one, which is how the element notices the change. The element then passes it inwards:
 
@@ -308,7 +339,7 @@ Styling crosses the same boundary through the [design tokens](#styles).
 
 ### Micro-app to shell
 
-Request events bubble and are `composed`, so they can leave the shadow root. They are also cancelable, which is how the shell refuses one. Every event carries a `contractVersion`.
+Request events bubble and are `composed`, so they can leave the shadow root. They are also cancelable, which is how the shell refuses one.
 
 The event must be dispatched from the custom element. The Lit elements do this themselves and pass callbacks to React. The Vue app uses `useHost()` instead of `emit()`, because events from `emit()` do not bubble and cannot be refused. The Angular component gets the element by injection, through `MICRO_APP_HOST`.
 
@@ -328,7 +359,7 @@ sequenceDiagram
     participant C as shopping-cart (Vue)
     participant O as order-checkout (Angular)
     P->>S: cart-item-add-requested { productId, quantity }
-    S->>S: Check app and capability, validate, update cart and header count
+    S->>S: Check the app, its manifest and the item, then update the cart
     Note over S,C: The user opens /cart
     S->>C: appData = { cart: snapshot }
     C->>S: cart-item-update-requested { productId, quantity }
@@ -341,29 +372,30 @@ sequenceDiagram
 
 ### The shared contract
 
-Both sides take their types, event helpers and validation from `packages/micro-app-contract`. It has two parts, each with its own version:
+Both sides take their types, event helpers and checks from `packages/micro-app-contract`. It has two parts:
 
 | Import | Covers |
 | --- | --- |
 | `@micro-frontend-lit/micro-app-contract` | The manifest, `shellContext` and navigation |
-| `@micro-frontend-lit/micro-app-contract/commerce` | The cart's types, events and validation |
+| `@micro-frontend-lit/micro-app-contract/commerce` | The cart's types, events and checks |
 
-They are separate so that a shell without a cart does not depend on the commerce part. A manifest names the shell contract and version it was built for, and the loader rejects any other.
+They are separate so that a shell without a cart does not depend on the commerce part.
+
+The contract has one version, `SHELL_CONTRACT_VERSION`. Each manifest states the version its app was written for and the loader compares the two, so both sides find out that they disagree before any micro-app code runs. Events and data do not repeat it.
 
 ## Running it locally
 
 **Prerequisite:** a Node version that satisfies the locked `jsdom` and Angular: 22.22.3 or later in 22.x, 24.15 or later in 24.x, or 26 and up.
 
-**1. Install.** Run this from the repository root. The two packages in the list need their own install: without it, the shell's type check fails and the micro-apps cannot start or build. `micro-app-contract` has no dependencies, so it is not in the list.
+**1. Install.** From the repository root:
 
 ```sh
-for dir in packages/micro-app-loader packages/vite-plugin-micro-app-manifest \
-  shell product-list product-details shopping-cart order-checkout my-profile; do
-  (cd "$dir" && npm ci)
-done
+npm run setup
 ```
 
-**2. Check the manifest URLs.** `shell/.env.development` already points at the local dev servers. To use other addresses, set the same variables in `shell/.env.local`.
+This runs `npm ci` in every folder that has dependencies.
+
+**2. Check the manifest URLs.** `shell/.env.development` already points at the local dev servers. To use other addresses, set the same variables in `shell/.env.development.local`. Vite ignores them in `.env.local`, because `.env.development` comes first.
 
 A route whose variable is empty is left out. With none set, the shell reports "No micro-app routes were configured."
 
@@ -379,33 +411,40 @@ To work on one micro-app without the shell, run `npm run dev` in its folder. Its
 
 ### Tests and builds
 
-Run `npm test` or `npm run build` inside a folder. There is no root command for either. The build also runs the type check.
+From the root, these test and build every folder, four at a time:
 
-Vite writes the manifest URLs into the shell **at build time**, so set them before `npm run build`. `shell/.env.example` lists them. To deploy, the shell's host must return `index.html` for unknown paths, and each micro-app's host must allow cross-origin requests from the shell.
+```sh
+npm test
+npm run build
+```
+
+The same commands work inside one folder. The build also runs the type check.
+
+Vite writes the manifest URLs into the shell **at build time**, so set them before `npm run build`, for example in `shell/.env.production`. `shell/.env.example` lists them. Without them, the built shell has no routes. To deploy, the shell's host must return `index.html` for unknown paths, and each micro-app's host must allow cross-origin requests from the shell.
 
 ## Adding a micro-app
 
 This example adds a `promo-list` app at `/promotions`.
 
-1. **Copy** `product-list/` to a new folder, without `node_modules` and `dist`. Rename the package, classes and files.
-2. **Name the element.** Set `MICRO_APP_ID` and `MICRO_APP_ELEMENT` in `src/micro-app-manifest.ts`. The element name must contain a hyphen, so `promo-list` works and `promotions` does not. Also update the tag in `index.html` and the `HTMLElementTagNameMap` entry.
-3. **Declare capabilities** in the same file: `appData` if the route passes data, `navigation` if the app changes the URL. Set `builtWith` to the libraries it uses.
-4. **Pick a free port** in `vite.config.ts`, such as 5179. Keep the `cors` entry for the shell.
-5. **Register the route** in `shell/src/micro-app-routes.ts`. `appId` must equal the manifest `id`:
+1. **Copy** `product-list/` to `promo-list/`, without `node_modules` and `dist`. In the copy, replace `product-list` with `promo-list` and `ProductList` with `PromoList`, in file names too. That also renames the custom element.
+2. **Describe the app** in `manifest.json`. List the events it sends in `requests`, and the libraries it uses in `builtWith`. Then pick a free port in `vite.config.ts`, such as 5179.
+3. **Register the route** in `shell/src/micro-app-routes.ts`. `appId` must equal the `id`:
 
    ```ts
-   createOptionalRoute(environment.VITE_PROMOTIONS_MANIFEST_URL, {
+   {
      appId: 'promo-list',
      path: '/promotions',
-     navigationLabel: 'Promotions',
-   }),
+     manifestUrl: environment.VITE_PROMO_LIST_MANIFEST_URL,
+     label: 'Promotions',
+     inNavigation: true,
+   },
    ```
 
-6. **Declare the variable** in `MicroAppEnvironment` (same file) and in `shell/src/vite-env.d.ts`, then set it in `shell/.env.local`.
-7. **Add the app** to the `services` list in `scripts/develop.mjs`.
-8. **Install and test** with `npm ci` and `npm test` in the new folder. Update the copied tests to match the new app.
+4. **Set its address.** Declare `VITE_PROMO_LIST_MANIFEST_URL` in `shell/src/vite-env.d.ts`, and set it in `shell/.env.development` to `http://127.0.0.1:5179/micro-app-manifest.json`.
+5. **Add the folder** to the lists in `scripts/develop.mjs` and `scripts/run-all.mjs`.
+6. **Install and test** with `npm ci` and `npm test` in the new folder. Update the copied test to match the new app.
 
-To show sign-in state, copy `my-profile` instead. `product-list` does not pass `shellContext` on to React.
+To show sign-in state, copy `my-profile` instead. `product-list` does not use `shellContext`. For an app that also gets `appData`, copy `product-details`.
 
 For a Vue micro-app, copy `shopping-cart` instead, and for an Angular one, `order-checkout`. Both use TypeScript 6. `vue-tsc` 3.4 and Angular 22 do not support the TypeScript 7 used by the other folders.
 
@@ -417,19 +456,20 @@ These checks ran on macOS with Node 24.16.
 
 | Check | Result |
 | --- | --- |
-| Tests | All 119 pass across the eight folders that have tests |
-| Type checks | All pass |
-| In a browser, with the six dev servers | Adding to the cart, changing a quantity, placing an order, the profile page, sign-out, a refused request, an unknown path and a stopped micro-app server worked |
-| Built apps, on separate local ports | Adding to the cart, changing and removing items, the 99 limit, opening checkout, the back button and reload worked |
-| Layout | Looked at in widths of 390, 1024, 1280 and 1440 pixels |
-
-An earlier check, before the cart was added, ran on Linux with Node 22.24. It covered adding `promo-list` with the steps above.
+| Tests | All 87 pass across the eight folders that have tests |
+| Type checks and builds | All pass |
+| Fresh clone | `npm run setup`, `npm test` and `npm run build` worked |
+| In a browser, with the six dev servers | Adding to the cart, changing a quantity, placing an order, the profile page, sign-out, a refused request, the back button, an unknown path, and a failed load with "Try again" worked |
+| Built apps, on separate local ports | Every page, adding to the cart, sign-out and opening a product's address directly worked |
+| Each micro-app without the shell | All five pages worked |
+| Adding a micro-app | `promo-list`, added with the steps above, passed its test and loaded in the built shell |
+| Layout | Looked at in widths of 390, 1211 and 1440 pixels |
 
 ### Not tested
 
-- **The contract package on its own.** It has no tests. The loader's tests cover its manifest validation, and the shell's tests cover its cart validation. The shell's and micro-apps' tests use its navigation events.
+- **The contract package on its own.** It has no tests. The loader's tests cover its manifest check, and the shell's tests cover its cart checks. The shell's and micro-apps' tests use its navigation events.
 - **The apps together.** The shell's tests replace the loader with a mock, and no automated test runs the shell with real micro-apps.
-- **`scripts/develop.mjs`** has no automated tests, and it was not tried on Windows.
+- **The files in `scripts/`** have no automated tests, and were not tried on Windows.
 - **A real deployment.** The builds were only served locally.
 
 ### Known limits
@@ -437,5 +477,6 @@ An earlier check, before the cart was added, ran on Linux with Node 22.24. It co
 - Product data is hard-coded, and duplicated in `product-list`, `product-details`, `shopping-cart` and `order-checkout`.
 - The shell does not know the products, so it cannot check that a product exists or is in stock. The cart app shows an unknown product by its ID, without a price, and the checkout app will not order it.
 - If nothing listens for a cart event, `dispatchEvent` still returns `true`. An app in a shell without cart support would report success.
-- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 280 to 330 KB before compression, the Angular one is about 320 KB, and the Vue one is about 105 KB.
-- Micro-apps run in the same page as the shell, with full access to it. The capability checks catch mistakes but are not a security boundary.
+- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 210 to 240 KB before compression, the Angular one is about 240 KB, and the Vue one is about 75 KB.
+- Micro-apps run in the same page as the shell, with full access to it. The checks on requests catch mistakes but are not a security boundary.
+- Loading has no time limit. If a micro-app's server accepts the connection but never answers, the shell keeps showing the loading card. The rest of the shop still works.

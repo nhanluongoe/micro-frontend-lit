@@ -1,9 +1,9 @@
 import type { MicroAppManifestV1 } from '@micro-frontend-lit/micro-app-contract';
 
-import type { MicroAppRoute } from './micro-app-router';
-import { createTextElement } from './util/dom-util';
-import { formatBuiltWith, getFrameworkKey } from './util/format-util';
-import { createFrameworkIcon } from './util/framework-icon';
+import type { MicroAppRoute } from '../micro-app-router';
+import { createTextElement } from '../util/dom-util';
+import { formatBuiltWith, getFrameworkKey } from '../util/format-util';
+import { createFrameworkIcon } from '../util/framework-icon';
 
 type MicroAppState = 'idle' | 'loading' | 'loaded' | 'failed';
 
@@ -60,23 +60,19 @@ export class RouteMap {
     }
   }
 
-  setAppState(appId: string, state: 'loading' | 'failed'): void {
-    this.updateAppState(appId, state);
-  }
-
-  setAppLoaded(appId: string, manifest: MicroAppManifestV1): void {
+  setAppLoaded(manifest: MicroAppManifestV1): void {
     for (const { route, item, builtWith } of this.slots) {
-      if (route.appId === appId) {
+      if (route.appId === manifest.id) {
         item.dataset.framework = getFrameworkKey(manifest);
         builtWith.textContent = formatBuiltWith(manifest);
         item.append(createFrameworkIcon(manifest) ?? '');
       }
     }
 
-    this.updateAppState(appId, 'loaded');
+    this.setAppState(manifest.id, 'loaded');
   }
 
-  private updateAppState(appId: string, state: MicroAppState): void {
+  setAppState(appId: string, state: MicroAppState): void {
     this.appStates.set(appId, state);
 
     for (const slot of this.slots) {
@@ -101,19 +97,17 @@ function createRouteSlot(route: MicroAppRoute): RouteSlot {
   item.className = 'slot';
   item.classList.toggle('slot--flow', route.inPurchaseFlow === true);
 
-  const text = route.navigationLabel ?? route.mapLabel ?? route.appId;
   let label: HTMLElement;
 
-  if (route.navigationLabel) {
-    const anchor = document.createElement('a');
-    anchor.dataset.shellRoute = route.path;
-    anchor.href = route.path;
-    anchor.textContent = text;
-    label = anchor;
+  if (route.inNavigation) {
+    const link = createTextElement('a', route.label);
+    // The shell handles clicks on links that have this attribute.
+    link.dataset.shellRoute = route.path;
+    link.href = route.path;
+    label = link;
     item.classList.add('slot--link');
   } else {
-    // Other routes are only reached from inside a micro-app.
-    label = createTextElement('span', text);
+    label = createTextElement('span', route.label);
   }
 
   label.classList.add('slot-label');

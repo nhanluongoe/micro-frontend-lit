@@ -1,18 +1,13 @@
 import {
   createMicroAppNavigationRequestEvent,
-  MICRO_APP_APP_DATA_CAPABILITY,
-  MICRO_APP_NAVIGATION_CAPABILITY,
   MICRO_APP_NAVIGATION_REQUESTED,
-  SHELL_CONTRACT_NAME,
   SHELL_CONTRACT_VERSION,
   type MicroAppManifestV1,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
-  CART_CLEAR_CAPABILITY,
-  CART_ITEM_ADD_CAPABILITY,
+  CART_CLEAR_REQUESTED,
   CART_ITEM_ADD_REQUESTED,
-  CART_ITEM_UPDATE_CAPABILITY,
-  COMMERCE_CONTRACT_VERSION,
+  CART_ITEM_UPDATE_REQUESTED,
   createCartClearRequestEvent,
   createCartItemAddRequestEvent,
   createCartItemUpdateRequestEvent,
@@ -40,37 +35,23 @@ let loadedAppsByUrl: Map<string, LoadedMicroApp>;
 
 function createManifest(
   id: string,
-  requests: string[] = [MICRO_APP_NAVIGATION_CAPABILITY],
-  consumes: string[] = ['identity', 'auth'],
+  requests: string[] = [MICRO_APP_NAVIGATION_REQUESTED],
 ): MicroAppManifestV1 {
   return {
-    manifestVersion: 1,
+    contractVersion: SHELL_CONTRACT_VERSION,
     id,
     version: '1.2.3',
     element: id,
-    shellContract: {
-      name: SHELL_CONTRACT_NAME,
-      version: SHELL_CONTRACT_VERSION,
-    },
-    assets: {
-      javascript: './main.js',
-      styles: ['./main.css'],
-    },
-    capabilities: {
-      consumes,
-      requests,
-    },
+    builtWith: ['Svelte'],
+    entry: './main.js',
+    requests,
   };
 }
 
 function createLoadedMicroApp(manifest: MicroAppManifestV1): LoadedMicroApp {
   return {
     manifest,
-    manifestUrl: `https://cdn.example.com/${manifest.id}/manifest.json`,
-    assets: {
-      javascript: `https://cdn.example.com/${manifest.id}/main.js`,
-      styles: [`https://cdn.example.com/${manifest.id}/main.css`],
-    },
+    entryUrl: `https://cdn.example.com/${manifest.id}/main.js`,
     element: document.createElement(manifest.element) as LoadedMicroApp['element'],
   };
 }
@@ -87,9 +68,9 @@ function getRoot(): HTMLElement {
 
 function createApplication(
   routes: readonly MicroAppRoute[],
-  defaultPath?: string,
+  homePath?: string,
 ): ShellApplication {
-  const application = new ShellApplication(getRoot(), routes, { defaultPath });
+  const application = new ShellApplication(getRoot(), routes, homePath);
   applications.push(application);
   return application;
 }
@@ -100,11 +81,13 @@ function createProductRoutes(): MicroAppRoute[] {
       appId: 'product-list',
       path: '/products',
       manifestUrl: productListUrl,
-      navigationLabel: 'Products',
+      label: 'Products',
+      inNavigation: true,
     },
     {
       appId: 'product-details',
       path: '/products/:productId',
+      label: 'Product details',
       manifestUrl: productDetailsUrl,
       createAppData: ({ params, url }) => ({
         productId: params.productId,
@@ -120,14 +103,13 @@ describe('ShellApplication', () => {
     window.history.replaceState(null, '', '/');
     loadedAppsByUrl = new Map();
     vi.resetAllMocks();
-    mockedLoadMicroApp.mockImplementation(async (manifestUrl, options) => {
+    mockedLoadMicroApp.mockImplementation(async ({ manifestUrl }) => {
       const loadedMicroApp = loadedAppsByUrl.get(manifestUrl);
 
       if (!loadedMicroApp) {
         throw new Error(`No test micro-app registered for ${manifestUrl}.`);
       }
 
-      options?.validateManifest?.(loadedMicroApp.manifest);
       return loadedMicroApp;
     });
   });
@@ -149,8 +131,11 @@ describe('ShellApplication', () => {
     expect(window.location.pathname).toBe('/products');
     expect(mockedLoadMicroApp).toHaveBeenCalledOnce();
     expect(mockedLoadMicroApp).toHaveBeenCalledWith(
-      productListUrl,
-      expect.objectContaining({ validateManifest: expect.any(Function) }),
+      expect.objectContaining({
+        appId: 'product-list',
+        manifestUrl: productListUrl,
+      }),
+      expect.anything(),
     );
     expect(root.querySelector('product-list')).toBe(productList.element);
     expect(root.textContent).toContain('product-list v1.2.3');
@@ -177,11 +162,7 @@ describe('ShellApplication', () => {
   it('routes requests, supplies appData, and reuses cached micro-apps', async () => {
     const productList = createLoadedMicroApp(createManifest('product-list'));
     const productDetails = createLoadedMicroApp(
-      createManifest(
-        'product-details',
-        [MICRO_APP_NAVIGATION_CAPABILITY],
-        ['identity', 'auth', MICRO_APP_APP_DATA_CAPABILITY],
-      ),
+      createManifest('product-details'),
     );
     loadedAppsByUrl.set(productListUrl, productList);
     loadedAppsByUrl.set(productDetailsUrl, productDetails);
@@ -193,7 +174,6 @@ describe('ShellApplication', () => {
     const externalNavigationAccepted = productList.element.dispatchEvent(
       new CustomEvent(MICRO_APP_NAVIGATION_REQUESTED, {
         detail: {
-          contractVersion: SHELL_CONTRACT_VERSION,
           to: 'https://example.com/products/product-123',
         },
         bubbles: true,
@@ -258,7 +238,8 @@ describe('ShellApplication', () => {
         appId: 'my-profile',
         path: '/profile',
         manifestUrl: profileUrl,
-        navigationLabel: 'My profile',
+        label: 'My profile',
+        inNavigation: true,
       },
     ]);
     await application.start();
@@ -276,7 +257,73 @@ describe('ShellApplication', () => {
     ).toBe('page');
   });
 
-  it('rejects navigation from an app without the capability', async () => {
+  it('ignores a load that finishes after the user has left, and keeps it', async () => {
+    const productList = createLoadedMicroApp(createManifest('product-list'));
+    const productDetails = createLoadedMicroApp(
+      createManifest('product-details'),
+    );
+    let finishLoading = () => {};
+    mockedLoadMicroApp.mockImplementation(async ({ appId }) => {
+      if (appId === 'product-details') {
+        return productDetails;
+      }
+
+      await new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      });
+      return productList;
+    });
+    window.history.replaceState(null, '', '/products');
+    const goTo = (path: string) => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    const firstVisit = createApplication(createProductRoutes()).start();
+
+    goTo('/products/headphones-001');
+    await vi.waitFor(() => {
+      expect(productDetails.element.isConnected).toBe(true);
+    });
+    finishLoading();
+    await firstVisit;
+
+    expect(productList.element.isConnected).toBe(false);
+    expect(productDetails.element.isConnected).toBe(true);
+
+    goTo('/products');
+    await vi.waitFor(() => {
+      expect(productList.element.isConnected).toBe(true);
+    });
+    expect(mockedLoadMicroApp).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a hidden app the current sign-in state when it is next shown', async () => {
+    const productList = createLoadedMicroApp(createManifest('product-list'));
+    const productDetails = createLoadedMicroApp(
+      createManifest('product-details'),
+    );
+    loadedAppsByUrl.set(productListUrl, productList);
+    loadedAppsByUrl.set(productDetailsUrl, productDetails);
+    window.history.replaceState(null, '', '/products');
+    await createApplication(createProductRoutes()).start();
+    productList.element.dispatchEvent(
+      createMicroAppNavigationRequestEvent('/products/headphones-001'),
+    );
+    await vi.waitFor(() => {
+      expect(productDetails.element.isConnected).toBe(true);
+    });
+
+    getRoot().querySelector<HTMLInputElement>('#signed-in')?.click();
+    expect(productDetails.element.shellContext.auth.status).toBe('anonymous');
+
+    getRoot().querySelector<HTMLAnchorElement>('a[href="/products"]')?.click();
+    await vi.waitFor(() => {
+      expect(productList.element.isConnected).toBe(true);
+    });
+    expect(productList.element.shellContext.auth.status).toBe('anonymous');
+  });
+
+  it('rejects navigation from an app whose manifest does not ask for it', async () => {
     const productList = createLoadedMicroApp(createManifest('product-list', []));
     loadedAppsByUrl.set(productListUrl, productList);
     window.history.replaceState(null, '', '/products');
@@ -301,22 +348,17 @@ describe('ShellApplication', () => {
       appId: 'shopping-cart',
       path: '/cart',
       manifestUrl: cartUrl,
-      navigationLabel: 'Cart',
+      label: 'Cart',
+      inNavigation: true,
       createAppData: ({ cart }) => ({ cart }),
     };
 
     async function startAtProduct(requests: string[]) {
       const productDetails = createLoadedMicroApp(
-        createManifest('product-details', requests, [
-          MICRO_APP_APP_DATA_CAPABILITY,
-        ]),
+        createManifest('product-details', requests),
       );
       const shoppingCart = createLoadedMicroApp(
-        createManifest(
-          'shopping-cart',
-          [CART_ITEM_UPDATE_CAPABILITY],
-          [MICRO_APP_APP_DATA_CAPABILITY],
-        ),
+        createManifest('shopping-cart', [CART_ITEM_UPDATE_REQUESTED]),
       );
       loadedAppsByUrl.set(productDetailsUrl, productDetails);
       loadedAppsByUrl.set(cartUrl, shoppingCart);
@@ -340,10 +382,10 @@ describe('ShellApplication', () => {
 
     const cartWith = (
       ...items: { productId: string; quantity: number }[]
-    ) => ({ cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items } });
+    ) => ({ cart: { items } });
 
     it('keeps items across navigation and updates the open cart app', async () => {
-      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+      const shell = await startAtProduct([CART_ITEM_ADD_REQUESTED]);
       expect(shell.cartCount()).toBe('Cart: 0 items');
 
       const add = () =>
@@ -392,8 +434,8 @@ describe('ShellApplication', () => {
       expect(shell.status()).toContain('cannot add cart items while inactive');
     });
 
-    it('rejects apps without the matching capability', async () => {
-      const shell = await startAtProduct([CART_ITEM_UPDATE_CAPABILITY]);
+    it('rejects requests the manifest does not list', async () => {
+      const shell = await startAtProduct([CART_ITEM_UPDATE_REQUESTED]);
 
       expect(
         shell.productDetails.dispatchEvent(
@@ -408,7 +450,7 @@ describe('ShellApplication', () => {
     });
 
     it('rejects adds while signed out but still allows updates', async () => {
-      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+      const shell = await startAtProduct([CART_ITEM_ADD_REQUESTED]);
       const setSignedIn = (signedIn: boolean) => {
         const control = getRoot().querySelector<HTMLInputElement>('#signed-in');
 
@@ -449,10 +491,10 @@ describe('ShellApplication', () => {
       expect(shell.cartCount()).toBe('Cart: 0 items');
     });
 
-    it('clears the cart only for apps with the capability', async () => {
+    it('clears the cart only for apps whose manifest lists it', async () => {
       const shell = await startAtProduct([
-        CART_ITEM_ADD_CAPABILITY,
-        CART_CLEAR_CAPABILITY,
+        CART_ITEM_ADD_REQUESTED,
+        CART_CLEAR_REQUESTED,
       ]);
       shell.productDetails.dispatchEvent(
         createCartItemAddRequestEvent({
@@ -480,13 +522,12 @@ describe('ShellApplication', () => {
     });
 
     it('validates requests that were not made with the contract helpers', async () => {
-      const shell = await startAtProduct([CART_ITEM_ADD_CAPABILITY]);
+      const shell = await startAtProduct([CART_ITEM_ADD_REQUESTED]);
 
       expect(
         shell.productDetails.dispatchEvent(
           new CustomEvent(CART_ITEM_ADD_REQUESTED, {
             detail: {
-              contractVersion: COMMERCE_CONTRACT_VERSION,
               productId: 'headphones-001',
               quantity: -1,
             },
@@ -527,7 +568,7 @@ describe('ShellApplication', () => {
         builtWith: ['Lit', 'React'],
       });
       const productDetails = createLoadedMicroApp(
-        createManifest('product-details', [], [MICRO_APP_APP_DATA_CAPABILITY]),
+        createManifest('product-details', []),
       );
       loadedAppsByUrl.set(productListUrl, productList);
       loadedAppsByUrl.set(productDetailsUrl, productDetails);
@@ -557,7 +598,7 @@ describe('ShellApplication', () => {
       });
 
       expect(slotState('/products')).toBe('In memory');
-      // A manifest without builtWith still works.
+      // A framework the shell does not know still works.
       expect(slotFor('/products/:productId').dataset.framework).toBe('other');
       expect(
         getRoot().querySelector('.micro-app-card .framework-icon'),
@@ -566,7 +607,7 @@ describe('ShellApplication', () => {
 
     it('traces the load once, then reports the element as kept', async () => {
       const productList = createLoadedMicroApp(createManifest('product-list'));
-      mockedLoadMicroApp.mockImplementation(async (_manifestUrl, options) => {
+      mockedLoadMicroApp.mockImplementation(async (_source, options) => {
         options?.onStage?.('fetch-manifest');
         options?.onStage?.('check-manifest');
         options?.onStage?.('import-module');
@@ -598,7 +639,7 @@ describe('ShellApplication', () => {
 
     it('marks the stage that failed, and loads again on retry', async () => {
       const productList = createLoadedMicroApp(createManifest('product-list'));
-      mockedLoadMicroApp.mockImplementationOnce(async (_manifestUrl, options) => {
+      mockedLoadMicroApp.mockImplementationOnce(async (_source, options) => {
         options?.onStage?.('fetch-manifest');
         throw new Error('Failed to fetch');
       });
@@ -648,42 +689,6 @@ describe('ShellApplication', () => {
       control?.click();
       expect(layout?.dataset.view).toBe('shop');
     });
-  });
-
-  it('rejects a manifest that does not match its shell route registration', async () => {
-    loadedAppsByUrl.set(
-      productListUrl,
-      createLoadedMicroApp(createManifest('unexpected-app')),
-    );
-    window.history.replaceState(null, '', '/products');
-    const root = getRoot();
-    const application = createApplication(createProductRoutes());
-
-    await application.start();
-
-    expect(root.querySelector('.micro-app-card--error')?.textContent).toContain(
-      'expected product-list, received unexpected-app',
-    );
-    expect(root.querySelector('#loaded-count')?.textContent).toBe(
-      '0 micro-apps loaded',
-    );
-  });
-
-  it('requires an appData capability before supplying route data', async () => {
-    const productDetails = createLoadedMicroApp(
-      createManifest('product-details'),
-    );
-    loadedAppsByUrl.set(productDetailsUrl, productDetails);
-    window.history.replaceState(null, '', '/products/product-123');
-    const root = getRoot();
-    const application = createApplication(createProductRoutes());
-
-    await application.start();
-
-    expect(root.querySelector('.micro-app-card--error')?.textContent).toContain(
-      'does not declare the appData capability',
-    );
-    expect(productDetails.element.isConnected).toBe(false);
   });
 
   it('reports unmatched routes without loading a micro-app', async () => {

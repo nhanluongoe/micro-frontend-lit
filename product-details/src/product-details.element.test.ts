@@ -1,20 +1,16 @@
 import {
   MICRO_APP_NAVIGATION_REQUESTED,
-  SHELL_CONTRACT_VERSION,
   type MicroAppNavigationRequestedDetailV1,
   type ShellContextV1,
 } from '@micro-frontend-lit/micro-app-contract';
-import {
-  CART_ITEM_ADD_REQUESTED,
-  COMMERCE_CONTRACT_VERSION,
-} from '@micro-frontend-lit/micro-app-contract/commerce';
+import { CART_ITEM_ADD_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
 const authenticatedContext: ShellContextV1 = {
-  contractVersion: SHELL_CONTRACT_VERSION,
   identity: {
     user: {
       id: 'user-123',
@@ -23,12 +19,10 @@ const authenticatedContext: ShellContextV1 = {
     },
   },
   auth: { status: 'authenticated' },
-  permissions: [],
 };
 
 async function mountProductDetails(
-  appData: unknown = { productId: 'headphones-001' },
-  stylesheetOutcome: 'load' | 'error' = 'load',
+  appData = { productId: 'headphones-001' },
 ) {
   const element = document.createElement('product-details');
   element.shellContext = authenticatedContext;
@@ -37,15 +31,6 @@ async function mountProductDetails(
   await act(async () => {
     document.body.append(element);
     await element.updateComplete;
-
-    const stylesheet = shadowQuery<HTMLLinkElement>(
-      element,
-      'link[rel="stylesheet"]',
-    );
-    stylesheet.dispatchEvent(new Event(stylesheetOutcome));
-
-    await element.updateComplete;
-    await Promise.resolve();
   });
 
   return element;
@@ -103,8 +88,7 @@ describe('<product-details>', () => {
 
     expect(listener).toHaveBeenCalledOnce();
     expect(receivedEvents[0].detail).toEqual({
-      contractVersion: SHELL_CONTRACT_VERSION,
-      to: '/products',
+          to: '/products',
     });
     expect(receivedEvents[0].bubbles).toBe(true);
     expect(receivedEvents[0].composed).toBe(true);
@@ -141,7 +125,6 @@ describe('<product-details>', () => {
     document.removeEventListener(CART_ITEM_ADD_REQUESTED, listener);
 
     const expectedDetail = {
-      contractVersion: COMMERCE_CONTRACT_VERSION,
       productId: 'headphones-001',
       quantity: 1,
     };
@@ -189,32 +172,18 @@ describe('<product-details>', () => {
     document.removeEventListener(CART_ITEM_ADD_REQUESTED, listener);
   });
 
-  it('renders safe errors for invalid appData and unknown products', async () => {
-    const invalidDataElement = await mountProductDetails({ productId: '../x' });
+  it('says when no product matches the URL', async () => {
+    const element = await mountProductDetails({ productId: 'unknown-999' });
 
     expect(
-      shadowQuery<HTMLElement>(invalidDataElement, '[role="alert"]').textContent,
-    ).toContain('Invalid product-details appData');
-
-    invalidDataElement.remove();
-    const unknownProductElement = await mountProductDetails({
-      productId: 'unknown-999',
-    });
-
-    expect(
-      shadowQuery<HTMLElement>(unknownProductElement, '[role="alert"]')
-        .textContent,
+      shadowQuery<HTMLElement>(element, '[role="alert"]').textContent,
     ).toContain('Product not found');
   });
 
-  it('reports a stylesheet loading failure without mounting React', async () => {
-    const element = await mountProductDetails(undefined, 'error');
-
-    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
-      'Unable to load the product details styles.',
-    );
-    expect(
-      element.shadowRoot?.querySelector('#product-details-root')?.textContent,
-    ).toBe('');
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([
+      MICRO_APP_NAVIGATION_REQUESTED,
+      CART_ITEM_ADD_REQUESTED,
+    ]);
   });
 });

@@ -17,9 +17,7 @@
   } @else {
     <h1 #title id="checkout-title" tabindex="-1">Checkout</h1>
 
-    @if (cart().error; as error) {
-      <p class="error" role="alert">{{ error }}</p>
-    } @else if (cart().lines.length === 0) {
+    @if (lines().length === 0) {
       <div class="panel">
         <p>There is nothing to check out.</p>
         <button class="link-button" type="button" (click)="goTo('/products')">
@@ -107,7 +105,7 @@
         <div class="panel">
           <h2>Order summary</h2>
           <ul class="lines">
-            @for (line of cart().lines; track line.productId) {
+            @for (line of lines(); track line.productId) {
               <li>
                 <span>{{ line.quantity }} × {{ line.name }}</span>
                 <span>{{

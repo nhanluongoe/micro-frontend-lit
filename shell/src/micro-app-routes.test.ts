@@ -1,4 +1,3 @@
-import { COMMERCE_CONTRACT_VERSION } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { describe, expect, it } from 'vitest';
 
 import { createMicroAppRoutes } from './micro-app-routes';
@@ -8,7 +7,7 @@ describe('shell micro-app routes', () => {
     expect(
       createMicroAppRoutes({
         VITE_PRODUCT_LIST_MANIFEST_URL:
-          ' https://cdn.example.com/product-list/manifest.json ',
+          'https://cdn.example.com/product-list/manifest.json',
         VITE_PRODUCT_DETAILS_MANIFEST_URL:
           'https://cdn.example.com/product-details/manifest.json',
         VITE_MY_PROFILE_MANIFEST_URL:
@@ -23,14 +22,15 @@ describe('shell micro-app routes', () => {
         appId: 'product-list',
         path: '/products',
         manifestUrl: 'https://cdn.example.com/product-list/manifest.json',
-        navigationLabel: 'Products',
+        label: 'Products',
+        inNavigation: true,
         inPurchaseFlow: true,
       },
       {
         appId: 'product-details',
         path: '/products/:productId',
         manifestUrl: 'https://cdn.example.com/product-details/manifest.json',
-        mapLabel: 'Product details',
+        label: 'Product details',
         inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
@@ -38,7 +38,8 @@ describe('shell micro-app routes', () => {
         appId: 'shopping-cart',
         path: '/cart',
         manifestUrl: 'https://cdn.example.com/shopping-cart/manifest.json',
-        navigationLabel: 'Cart',
+        label: 'Cart',
+        inNavigation: true,
         inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
@@ -46,7 +47,7 @@ describe('shell micro-app routes', () => {
         appId: 'order-checkout',
         path: '/checkout',
         manifestUrl: 'https://cdn.example.com/order-checkout/manifest.json',
-        mapLabel: 'Checkout',
+        label: 'Checkout',
         inPurchaseFlow: true,
         createAppData: expect.any(Function),
       },
@@ -54,7 +55,8 @@ describe('shell micro-app routes', () => {
         appId: 'my-profile',
         path: '/profile',
         manifestUrl: 'https://cdn.example.com/my-profile/manifest.json',
-        navigationLabel: 'My profile',
+        label: 'My profile',
+        inNavigation: true,
       },
     ]);
 
@@ -67,7 +69,7 @@ describe('shell micro-app routes', () => {
       productDetailsRoute.createAppData?.({
         params: { productId: 'headphones-001' },
         url: new URL('https://shell.example.com/products/headphones-001'),
-        cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items: [] },
+        cart: { items: [] },
       }),
     ).toEqual({ productId: 'headphones-001' });
   });
