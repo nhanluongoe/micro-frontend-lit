@@ -37,24 +37,22 @@ export function microAppPlugin(options: MicroAppOptions): Plugin {
   return {
     name: 'micro-app',
 
-    config: (_config, { command }) => ({
+    config: () => ({
+      // Built files find each other by their own address, not the shell's.
+      base: './',
       server: {
         host: '127.0.0.1',
         strictPort: true,
         cors: { origin: SHELL_ORIGINS },
       },
       build: {
-        lib: {
-          entry: SOURCE_ENTRY,
-          formats: ['es'],
-          fileName: () => BUILT_ENTRY,
+        // The shell imports this file, so it needs a fixed name. Without this,
+        // Vite would build index.html, which is only for running an app alone.
+        rolldownOptions: {
+          input: SOURCE_ENTRY,
+          output: { entryFileNames: BUILT_ENTRY },
         },
       },
-      // Vite leaves this in library builds, but browsers have no "process".
-      define:
-        command === 'build'
-          ? { 'process.env.NODE_ENV': JSON.stringify('production') }
-          : {},
     }),
 
     // In development, the manifest points at the source.

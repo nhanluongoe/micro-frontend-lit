@@ -7,8 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import './main';
 
-async function mountProductList(
-) {
+async function mountProductList() {
   const element = document.createElement('product-list');
 
   await act(async () => {
@@ -62,6 +61,5 @@ describe('<product-list>', () => {
     expect(receivedEvents[0].bubbles).toBe(true);
     expect(receivedEvents[0].composed).toBe(true);
     expect(receivedEvents[0].cancelable).toBe(true);
-
   });
 });

@@ -68,8 +68,9 @@ describe('microAppPlugin', () => {
     );
     expect(JSON.parse(manifest)).toMatchObject({ entry: './main.js' });
 
+    // Browsers have no "process", so the build has to fill this in.
     const bundle = await readFile(join(root, 'dist/main.js'), 'utf8');
-    expect(bundle).toContain('production');
+    expect(bundle).toContain('console.log');
     expect(bundle).not.toContain('process.env');
   });
 
