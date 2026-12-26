@@ -2,17 +2,9 @@ import { microAppPlugin } from '@micro-frontend-lit/vite-plugin-micro-app-manife
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-import packageJson from './package.json' with { type: 'json' };
+import manifest from './manifest.json' with { type: 'json' };
 
 export default defineConfig({
-  plugins: [
-    microAppPlugin({
-      id: 'my-profile',
-      version: packageJson.version,
-      builtWith: ['Lit', 'React'],
-      requests: [],
-    }),
-    react(),
-  ],
+  plugins: [microAppPlugin(manifest), react()],
   server: { port: 5173 },
 });

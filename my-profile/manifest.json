@@ -1,0 +1,9 @@
+{
+  "contractVersion": 1,
+  "id": "my-profile",
+  "version": "0.1.0",
+  "element": "my-profile",
+  "entry": "./main.js",
+  "requests": [],
+  "builtWith": ["Lit", "React"]
+}

@@ -35,7 +35,7 @@ Read these in order. Each step needs only the ones before it.
 | 5 | `packages/micro-app-contract/src/` | What both sides agree on: `manifest.ts`, `context.ts`, `navigation.ts` and `commerce.ts` |
 | 6 | `product-details/src/product-details.element.tsx` | A micro-app from its own side, with properties coming in and events going out |
 | 7 | `shopping-cart/src/shopping-cart.vue` and `order-checkout/src/order-checkout.element.ts` | The same job in Vue and in Angular |
-| 8 | `product-details/vite.config.ts` and `packages/vite-plugin-micro-app-manifest/src/` | What a micro-app declares about itself, and how that becomes its manifest |
+| 8 | `product-details/manifest.json` and `packages/vite-plugin-micro-app-manifest/src/` | What a micro-app says about itself, and how that is published |
 
 You can skip `shell/src/architecture-view/`. It draws the route map and the explanations on the page. The shell reports each step to it and never reads anything back.
 
@@ -75,7 +75,7 @@ Three rules hold everywhere:
 | `my-profile/` | Micro-app for `/profile` | 5173 |
 | `packages/micro-app-loader/` | Fetches a manifest, imports the module, creates the element | |
 | `packages/micro-app-contract/` | Shared types and event names, plus the checks on manifests and requests | |
-| `packages/vite-plugin-micro-app-manifest/` | Vite plugin that turns a project into a micro-app: its manifest, dev server and build | |
+| `packages/vite-plugin-micro-app-manifest/` | Vite plugin that turns a project into a micro-app: publishes its manifest, and sets up its dev server and build | |
 | `scripts/` | Starts all six dev servers together, and runs an npm command in every folder | |
 
 Each folder has its own `package.json` and lockfile. There is no npm workspace: shared packages are linked with `file:` dependencies.
@@ -110,18 +110,7 @@ Routes are defined in `shell/src/micro-app-routes.ts`:
 
 #### The manifest
 
-Each micro-app describes itself in its `vite.config.ts`. This is `product-details`:
-
-```ts
-microAppPlugin({
-  id: 'product-details',
-  version: packageJson.version,
-  builtWith: ['Lit', 'React'],
-  requests: [MICRO_APP_NAVIGATION_REQUESTED, CART_ITEM_ADD_REQUESTED],
-}),
-```
-
-The plugin adds the rest and publishes it as `micro-app-manifest.json`:
+Each micro-app describes itself in a `manifest.json` in its own folder. This is `product-details/manifest.json`:
 
 ```json
 {
@@ -135,11 +124,18 @@ The plugin adds the rest and publishes it as `micro-app-manifest.json`:
 }
 ```
 
-- `contractVersion` is the version of the [shared contract](#the-shared-contract) the app was built with. The loader refuses any other.
-- `element` is the custom element that the module registers. It is always the same as the `id`, so an `id` must contain a hyphen.
-- `entry` is the module to import. A build writes the manifest to `dist/` with `./main.js`. The dev server answers with `./src/main.ts` instead.
+- `contractVersion` is the version of the [shared contract](#the-shared-contract) the app was written for. The loader refuses any it does not know.
+- `id` must equal the `appId` of the app's route.
+- `version` is the app's own version. The shell only displays it.
+- `element` is the custom element that the module registers. Its name must contain a hyphen. Here it is always the same as the `id`.
+- `entry` is the module to import, relative to the published manifest.
 - `requests` lists the events the app may send. The shell [refuses any others](#how-the-shell-handles-a-request).
 - `builtWith` is for display. The shell picks the app's colour and icon from it. React, Vue and Angular have both. Anything else gets a neutral colour and no icon.
+
+The Vite plugin publishes this file as `micro-app-manifest.json`, which is the address the shell fetches:
+
+- **In a build**, it is written to `dist/` unchanged, beside the module it names.
+- **In development**, the dev server answers with the same manifest, except that `entry` points at the source, `./src/main.ts`.
 
 The plugin checks the manifest when Vite starts, so a mistake stops the dev server or build. It also gives every micro-app the same server and build settings: a fixed port, access for the shell's origin, and one JavaScript file with a fixed name.
 
@@ -385,7 +381,7 @@ Both sides take their types, event helpers and checks from `packages/micro-app-c
 
 They are separate so that a shell without a cart does not depend on the commerce part.
 
-The contract has one version, `SHELL_CONTRACT_VERSION`. The plugin writes it into each manifest and the loader compares it, so the two sides find out that they disagree before any micro-app code runs. Events and data do not repeat it.
+The contract has one version, `SHELL_CONTRACT_VERSION`. Each manifest states the version its app was written for and the loader compares the two, so both sides find out that they disagree before any micro-app code runs. Events and data do not repeat it.
 
 ## Running it locally
 
@@ -430,8 +426,8 @@ Vite writes the manifest URLs into the shell **at build time**, so set them befo
 
 This example adds a `promo-list` app at `/promotions`.
 
-1. **Copy** `product-list/` to `promo-list/`, without `node_modules` and `dist`. In the copy, replace `product-list` with `promo-list` and `ProductList` with `PromoList`, in file names too. That also renames the custom element, which must have the same name as the app's `id` and contain a hyphen.
-2. **Describe the app** in `vite.config.ts`. Pick a free port, such as 5179. List the events it sends in `requests`, and the libraries it uses in `builtWith`.
+1. **Copy** `product-list/` to `promo-list/`, without `node_modules` and `dist`. In the copy, replace `product-list` with `promo-list` and `ProductList` with `PromoList`, in file names too. That also renames the custom element.
+2. **Describe the app** in `manifest.json`. List the events it sends in `requests`, and the libraries it uses in `builtWith`. Then pick a free port in `vite.config.ts`, such as 5179.
 3. **Register the route** in `shell/src/micro-app-routes.ts`. `appId` must equal the `id`:
 
    ```ts
@@ -460,7 +456,7 @@ These checks ran on macOS with Node 24.16.
 
 | Check | Result |
 | --- | --- |
-| Tests | All 83 pass across the eight folders that have tests |
+| Tests | All 87 pass across the eight folders that have tests |
 | Type checks and builds | All pass |
 | Fresh clone | `npm run setup`, `npm test` and `npm run build` worked |
 | In a browser, with the six dev servers | Adding to the cart, changing a quantity, placing an order, the profile page, sign-out, a refused request, the back button, an unknown path, and a failed load with "Try again" worked |

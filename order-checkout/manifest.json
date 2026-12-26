@@ -1,0 +1,9 @@
+{
+  "contractVersion": 1,
+  "id": "order-checkout",
+  "version": "0.1.0",
+  "element": "order-checkout",
+  "entry": "./main.js",
+  "requests": ["micro-app-navigation-requested", "cart-clear-requested"],
+  "builtWith": ["Lit", "Angular"]
+}

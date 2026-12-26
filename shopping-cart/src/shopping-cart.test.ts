@@ -6,6 +6,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
+import manifest from '../manifest.json';
 import './main';
 
 type ShoppingCart = HTMLElementTagNameMap['shopping-cart'];
@@ -191,5 +192,12 @@ describe('<shopping-cart>', () => {
     expect(text(element)).toContain('Mechanical Keyboard');
     expect(text(element, '.quantity-value')).toBe('4');
     expect(element.shadowRoot?.querySelectorAll('style')).toHaveLength(1);
+  });
+
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([
+      MICRO_APP_NAVIGATION_REQUESTED,
+      CART_ITEM_UPDATE_REQUESTED,
+    ]);
   });
 });

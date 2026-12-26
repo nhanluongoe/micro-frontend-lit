@@ -8,6 +8,7 @@ import {
 } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
 type OrderCheckout = HTMLElementTagNameMap['order-checkout'];
@@ -214,5 +215,12 @@ describe('<order-checkout>', () => {
 
     await vi.waitFor(() => expect(text(element)).toContain('4K Monitor'));
     expect(mountPoint(element)?.childElementCount).toBe(1);
+  });
+
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([
+      MICRO_APP_NAVIGATION_REQUESTED,
+      CART_CLEAR_REQUESTED,
+    ]);
   });
 });

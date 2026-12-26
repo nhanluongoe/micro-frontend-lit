@@ -5,6 +5,7 @@ import {
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
 async function mountProductList() {
@@ -61,5 +62,9 @@ describe('<product-list>', () => {
     expect(receivedEvents[0].bubbles).toBe(true);
     expect(receivedEvents[0].composed).toBe(true);
     expect(receivedEvents[0].cancelable).toBe(true);
+  });
+
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([MICRO_APP_NAVIGATION_REQUESTED]);
   });
 });

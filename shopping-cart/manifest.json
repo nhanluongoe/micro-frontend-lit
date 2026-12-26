@@ -1,0 +1,9 @@
+{
+  "contractVersion": 1,
+  "id": "shopping-cart",
+  "version": "0.1.0",
+  "element": "shopping-cart",
+  "entry": "./main.js",
+  "requests": ["micro-app-navigation-requested", "cart-item-update-requested"],
+  "builtWith": ["Vue"]
+}

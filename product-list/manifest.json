@@ -1,0 +1,9 @@
+{
+  "contractVersion": 1,
+  "id": "product-list",
+  "version": "0.1.0",
+  "element": "product-list",
+  "entry": "./main.js",
+  "requests": ["micro-app-navigation-requested"],
+  "builtWith": ["Lit", "React"]
+}

@@ -5,13 +5,16 @@ import { join } from 'node:path';
 import { build, createServer, type InlineConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { microAppPlugin, type MicroAppOptions } from './micro-app-manifest-plugin';
+import { microAppPlugin } from './micro-app-manifest-plugin';
 
-const options: MicroAppOptions = {
+const manifest = {
+  contractVersion: 1,
   id: 'example-app',
   version: '1.2.3',
-  builtWith: ['Lit'],
+  element: 'example-app',
+  entry: './main.js',
   requests: ['micro-app-navigation-requested'],
+  builtWith: ['Lit'],
 };
 
 describe('microAppPlugin', () => {
@@ -29,7 +32,7 @@ describe('microAppPlugin', () => {
       root,
       configFile: false,
       logLevel: 'silent',
-      plugins: [microAppPlugin(options)],
+      plugins: [microAppPlugin(manifest)],
     };
   });
 
@@ -45,10 +48,8 @@ describe('microAppPlugin', () => {
         { headers: { Origin: 'http://127.0.0.1:5174' } },
       );
 
-      expect(await response.json()).toMatchObject({
-        id: 'example-app',
-        element: 'example-app',
-        version: '1.2.3',
+      expect(await response.json()).toEqual({
+        ...manifest,
         entry: './src/main.ts',
       });
       expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
@@ -59,14 +60,14 @@ describe('microAppPlugin', () => {
     }
   });
 
-  it('builds one module, with a manifest that points at it', async () => {
+  it('builds the module that the manifest names, and publishes both', async () => {
     await build(config);
 
-    const manifest = await readFile(
+    const published = await readFile(
       join(root, 'dist/micro-app-manifest.json'),
       'utf8',
     );
-    expect(JSON.parse(manifest)).toMatchObject({ entry: './main.js' });
+    expect(JSON.parse(published)).toEqual(manifest);
 
     // Browsers have no "process", so the build has to fill this in.
     const bundle = await readFile(join(root, 'dist/main.js'), 'utf8');
@@ -75,7 +76,7 @@ describe('microAppPlugin', () => {
   });
 
   it('rejects an invalid manifest immediately', () => {
-    expect(() => microAppPlugin({ ...options, id: 'nohyphen' })).toThrow(
+    expect(() => microAppPlugin({ ...manifest, element: 'nohyphen' })).toThrow(
       'valid custom-element name',
     );
   });

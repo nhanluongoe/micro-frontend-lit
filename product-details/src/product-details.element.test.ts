@@ -7,6 +7,7 @@ import { CART_ITEM_ADD_REQUESTED } from '@micro-frontend-lit/micro-app-contract/
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import manifest from '../manifest.json';
 import './main';
 
 const authenticatedContext: ShellContextV1 = {
@@ -177,5 +178,12 @@ describe('<product-details>', () => {
     expect(
       shadowQuery<HTMLElement>(element, '[role="alert"]').textContent,
     ).toContain('Product not found');
+  });
+
+  it('lists the requests it sends in its manifest', () => {
+    expect(manifest.requests).toEqual([
+      MICRO_APP_NAVIGATION_REQUESTED,
+      CART_ITEM_ADD_REQUESTED,
+    ]);
   });
 });
