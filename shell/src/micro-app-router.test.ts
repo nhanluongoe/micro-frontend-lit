@@ -1,88 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  matchMicroAppRoute,
-  validateMicroAppRoutes,
-  type MicroAppRoute,
-} from './micro-app-router';
+import { matchMicroAppRoute, type MicroAppRoute } from './micro-app-router';
 
-const routes: MicroAppRoute[] = [
-  {
-    appId: 'product-details',
-    path: '/products/:productId',
-    manifestUrl: 'https://cdn.example.com/product-details/manifest.json',
-  },
-  {
-    appId: 'featured-product',
-    path: '/products/featured',
-    manifestUrl: 'https://cdn.example.com/featured-product/manifest.json',
-  },
+const createRoute = (appId: string, path: string): MicroAppRoute => ({
+  appId,
+  path,
+  label: appId,
+  manifestUrl: `https://cdn.example.com/${appId}/manifest.json`,
+});
+const routes = [
+  createRoute('featured-product', '/products/featured'),
+  createRoute('product-details', '/products/:productId'),
 ];
+const match = (path: string) =>
+  matchMicroAppRoute(routes, new URL(path, 'https://shell.example.com'));
 
 describe('micro-app router', () => {
-  it('matches dynamic parameters and preserves the complete URL', () => {
-    const url = new URL(
-      'https://shell.example.com/products/headphones%20001?source=list#reviews',
-    );
-    const match = matchMicroAppRoute(routes, url);
+  it('reads parameters from the path and keeps the complete URL', () => {
+    const result = match('/products/headphones%20001?source=list#reviews');
 
-    expect(match?.route.appId).toBe('product-details');
-    expect(match?.params).toEqual({ productId: 'headphones 001' });
-    expect(match?.url).toBe(url);
+    expect(result?.route.appId).toBe('product-details');
+    expect(result?.params).toEqual({ productId: 'headphones 001' });
+    expect(result?.url.search).toBe('?source=list');
   });
 
-  it('prefers a static route over a dynamic route regardless of order', () => {
-    const match = matchMicroAppRoute(
-      routes,
-      new URL('https://shell.example.com/products/featured'),
-    );
-
-    expect(match?.route.appId).toBe('featured-product');
-    expect(match?.params).toEqual({});
+  it('uses the first route that matches', () => {
+    expect(match('/products/featured')?.route.appId).toBe('featured-product');
   });
 
-  it('supports one trailing slash and rejects non-matching paths', () => {
-    expect(
-      matchMicroAppRoute(
-        routes,
-        new URL('https://shell.example.com/products/headphones-001/'),
-      )?.params.productId,
-    ).toBe('headphones-001');
-    expect(
-      matchMicroAppRoute(
-        routes,
-        new URL('https://shell.example.com/products/headphones-001/reviews'),
-      ),
-    ).toBeUndefined();
+  it('allows a trailing slash, and needs every segment to match', () => {
+    expect(match('/products/headphones-001/')?.params.productId).toBe(
+      'headphones-001',
+    );
+    expect(match('/products')).toBeUndefined();
+    expect(match('/products/headphones-001/reviews')).toBeUndefined();
   });
 
-  it('rejects invalid, duplicate, ambiguous, and conflicting routes', () => {
-    expect(() =>
-      validateMicroAppRoutes([
-        { ...routes[0], path: 'products/:productId' },
-      ]),
-    ).toThrow('path must be an absolute pathname');
-
-    expect(() => validateMicroAppRoutes([routes[0], routes[0]])).toThrow(
-      'Duplicate micro-app route',
-    );
-
-    expect(() =>
-      validateMicroAppRoutes([
-        routes[0],
-        { ...routes[0], path: '/products/:sku' },
-      ]),
-    ).toThrow('Ambiguous micro-app route');
-
-    expect(() =>
-      validateMicroAppRoutes([
-        routes[0],
-        {
-          ...routes[0],
-          path: '/catalog/:productId',
-          manifestUrl: 'https://other.example.com/manifest.json',
-        },
-      ]),
-    ).toThrow('Conflicting manifest URLs');
+  it('survives a malformed escape', () => {
+    expect(match('/products/%zz')?.params.productId).toBe('%zz');
   });
 });

@@ -68,9 +68,9 @@ function getRoot(): HTMLElement {
 
 function createApplication(
   routes: readonly MicroAppRoute[],
-  defaultPath?: string,
+  homePath?: string,
 ): ShellApplication {
-  const application = new ShellApplication(getRoot(), routes, { defaultPath });
+  const application = new ShellApplication(getRoot(), routes, homePath);
   applications.push(application);
   return application;
 }
@@ -81,11 +81,13 @@ function createProductRoutes(): MicroAppRoute[] {
       appId: 'product-list',
       path: '/products',
       manifestUrl: productListUrl,
-      navigationLabel: 'Products',
+      label: 'Products',
+      inNavigation: true,
     },
     {
       appId: 'product-details',
       path: '/products/:productId',
+      label: 'Product details',
       manifestUrl: productDetailsUrl,
       createAppData: ({ params, url }) => ({
         productId: params.productId,
@@ -236,7 +238,8 @@ describe('ShellApplication', () => {
         appId: 'my-profile',
         path: '/profile',
         manifestUrl: profileUrl,
-        navigationLabel: 'My profile',
+        label: 'My profile',
+        inNavigation: true,
       },
     ]);
     await application.start();
@@ -252,6 +255,72 @@ describe('ShellApplication', () => {
       root.querySelector<HTMLAnchorElement>('a[href="/profile"]')
         ?.getAttribute('aria-current'),
     ).toBe('page');
+  });
+
+  it('ignores a load that finishes after the user has left, and keeps it', async () => {
+    const productList = createLoadedMicroApp(createManifest('product-list'));
+    const productDetails = createLoadedMicroApp(
+      createManifest('product-details'),
+    );
+    let finishLoading = () => {};
+    mockedLoadMicroApp.mockImplementation(async ({ appId }) => {
+      if (appId === 'product-details') {
+        return productDetails;
+      }
+
+      await new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      });
+      return productList;
+    });
+    window.history.replaceState(null, '', '/products');
+    const goTo = (path: string) => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    };
+    const firstVisit = createApplication(createProductRoutes()).start();
+
+    goTo('/products/headphones-001');
+    await vi.waitFor(() => {
+      expect(productDetails.element.isConnected).toBe(true);
+    });
+    finishLoading();
+    await firstVisit;
+
+    expect(productList.element.isConnected).toBe(false);
+    expect(productDetails.element.isConnected).toBe(true);
+
+    goTo('/products');
+    await vi.waitFor(() => {
+      expect(productList.element.isConnected).toBe(true);
+    });
+    expect(mockedLoadMicroApp).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives a hidden app the current sign-in state when it is next shown', async () => {
+    const productList = createLoadedMicroApp(createManifest('product-list'));
+    const productDetails = createLoadedMicroApp(
+      createManifest('product-details'),
+    );
+    loadedAppsByUrl.set(productListUrl, productList);
+    loadedAppsByUrl.set(productDetailsUrl, productDetails);
+    window.history.replaceState(null, '', '/products');
+    await createApplication(createProductRoutes()).start();
+    productList.element.dispatchEvent(
+      createMicroAppNavigationRequestEvent('/products/headphones-001'),
+    );
+    await vi.waitFor(() => {
+      expect(productDetails.element.isConnected).toBe(true);
+    });
+
+    getRoot().querySelector<HTMLInputElement>('#signed-in')?.click();
+    expect(productDetails.element.shellContext.auth.status).toBe('anonymous');
+
+    getRoot().querySelector<HTMLAnchorElement>('a[href="/products"]')?.click();
+    await vi.waitFor(() => {
+      expect(productList.element.isConnected).toBe(true);
+    });
+    expect(productList.element.shellContext.auth.status).toBe('anonymous');
   });
 
   it('rejects navigation from an app whose manifest does not ask for it', async () => {
@@ -279,7 +348,8 @@ describe('ShellApplication', () => {
       appId: 'shopping-cart',
       path: '/cart',
       manifestUrl: cartUrl,
-      navigationLabel: 'Cart',
+      label: 'Cart',
+      inNavigation: true,
       createAppData: ({ cart }) => ({ cart }),
     };
 
