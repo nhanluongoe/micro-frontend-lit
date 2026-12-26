@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import {
-  SHELL_CONTRACT_VERSION,
+  ANONYMOUS_SHELL_CONTEXT,
   type ShellContextV1,
   type ShellMicroAppElementV1,
 } from '@micro-frontend-lit/micro-app-contract';
@@ -14,13 +14,6 @@ import { html, LitElement } from 'lit';
 
 import { CheckoutComponent } from './checkout.component';
 import { MICRO_APP_HOST } from './micro-app-host';
-
-const anonymousShellContext: ShellContextV1 = {
-  contractVersion: SHELL_CONTRACT_VERSION,
-  identity: { user: null },
-  auth: { status: 'anonymous' },
-  permissions: [],
-};
 
 let application: Promise<ApplicationRef> | undefined;
 
@@ -50,8 +43,7 @@ export class OrderCheckoutElement
 
   constructor() {
     super();
-    this.shellContext = anonymousShellContext;
-    this.appData = undefined;
+    this.shellContext = ANONYMOUS_SHELL_CONTEXT;
   }
 
   override connectedCallback() {

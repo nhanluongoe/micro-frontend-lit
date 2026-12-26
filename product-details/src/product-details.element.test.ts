@@ -23,12 +23,10 @@ const authenticatedContext: ShellContextV1 = {
     },
   },
   auth: { status: 'authenticated' },
-  permissions: [],
 };
 
 async function mountProductDetails(
   appData: unknown = { productId: 'headphones-001' },
-  stylesheetOutcome: 'load' | 'error' = 'load',
 ) {
   const element = document.createElement('product-details');
   element.shellContext = authenticatedContext;
@@ -37,15 +35,6 @@ async function mountProductDetails(
   await act(async () => {
     document.body.append(element);
     await element.updateComplete;
-
-    const stylesheet = shadowQuery<HTMLLinkElement>(
-      element,
-      'link[rel="stylesheet"]',
-    );
-    stylesheet.dispatchEvent(new Event(stylesheetOutcome));
-
-    await element.updateComplete;
-    await Promise.resolve();
   });
 
   return element;
@@ -205,16 +194,5 @@ describe('<product-details>', () => {
       shadowQuery<HTMLElement>(unknownProductElement, '[role="alert"]')
         .textContent,
     ).toContain('Product not found');
-  });
-
-  it('reports a stylesheet loading failure without mounting React', async () => {
-    const element = await mountProductDetails(undefined, 'error');
-
-    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
-      'Unable to load the product details styles.',
-    );
-    expect(
-      element.shadowRoot?.querySelector('#product-details-root')?.textContent,
-    ).toBe('');
   });
 });

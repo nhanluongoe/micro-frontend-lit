@@ -38,15 +38,7 @@
       } from '@micro-frontend-lit/micro-app-contract';
       import './src/main.ts';
 
-      const productList = document.querySelector('product-list');
       const eventLog = document.querySelector('#event-log');
-
-      productList.shellContext = {
-        contractVersion: 1,
-        identity: { user: null },
-        auth: { status: 'anonymous' },
-        permissions: [],
-      };
 
       document.addEventListener(MICRO_APP_NAVIGATION_REQUESTED, (event) => {
         eventLog.textContent = `Navigation requested: ${event.detail.to}`;

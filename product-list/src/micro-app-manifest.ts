@@ -9,11 +9,11 @@ export const MICRO_APP_ID = 'product-list';
 export const MICRO_APP_ELEMENT = 'product-list';
 export const MICRO_APP_ASSETS = {
   javascript: 'main.js',
-  styles: ['main.css'],
+  styles: [],
 } as const;
 export const MICRO_APP_DEVELOPMENT_ASSETS = {
   javascript: 'src/development.ts',
-  styles: ['src/main.css'],
+  styles: [],
 } as const;
 
 export interface MicroAppAssetFiles {

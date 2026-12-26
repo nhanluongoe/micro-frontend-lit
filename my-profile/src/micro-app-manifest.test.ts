@@ -20,7 +20,7 @@ describe('micro-app manifest', () => {
       },
       assets: {
         javascript: './main.js',
-        styles: ['./main.css'],
+        styles: [],
       },
       capabilities: {
         consumes: ['identity', 'auth'],
@@ -47,7 +47,7 @@ describe('micro-app manifest', () => {
 
     expect(manifest.assets).toEqual({
       javascript: './src/development.ts',
-      styles: ['./src/main.css'],
+      styles: [],
     });
   });
 });

@@ -25,7 +25,7 @@ describe('product-details manifest', () => {
       },
       assets: {
         javascript: './main.js',
-        styles: ['./main.css'],
+        styles: [],
       },
       capabilities: {
         consumes: [MICRO_APP_APP_DATA_CAPABILITY, 'auth'],
@@ -43,11 +43,11 @@ describe('product-details manifest', () => {
 
     expect(productionManifest.assets).toEqual({
       javascript: `./${MICRO_APP_ASSETS.javascript}`,
-      styles: ['./main.css'],
+      styles: [],
     });
     expect(developmentManifest.assets).toEqual({
       javascript: './src/development.ts',
-      styles: ['./src/main.css'],
+      styles: [],
     });
   });
 });

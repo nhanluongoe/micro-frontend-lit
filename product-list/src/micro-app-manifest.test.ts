@@ -21,7 +21,7 @@ describe('product-list manifest', () => {
       },
       assets: {
         javascript: './main.js',
-        styles: ['./main.css'],
+        styles: [],
       },
       capabilities: {
         consumes: [],
@@ -39,11 +39,11 @@ describe('product-list manifest', () => {
 
     expect(productionManifest.assets).toEqual({
       javascript: `./${MICRO_APP_ASSETS.javascript}`,
-      styles: ['./main.css'],
+      styles: [],
     });
     expect(developmentManifest.assets).toEqual({
       javascript: './src/development.ts',
-      styles: ['./src/main.css'],
+      styles: [],
     });
   });
 });

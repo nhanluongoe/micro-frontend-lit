@@ -14,7 +14,6 @@ const developmentManifest = createMicroAppManifest(
   packageJson.version,
   MICRO_APP_DEVELOPMENT_ASSETS,
 );
-const cssFileName = MICRO_APP_ASSETS.styles[0].replace(/\.css$/u, '');
 
 export default defineConfig(({ command }) => ({
   plugins: [
@@ -44,7 +43,6 @@ export default defineConfig(({ command }) => ({
       entry: 'src/main.ts',
       formats: ['es'],
       fileName: () => MICRO_APP_ASSETS.javascript,
-      cssFileName,
     },
   },
 }));

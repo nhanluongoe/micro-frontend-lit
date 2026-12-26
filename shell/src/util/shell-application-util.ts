@@ -245,7 +245,6 @@ export function createShellContext(authenticated: boolean): ShellContextV1 {
     auth: {
       status: authenticated ? 'authenticated' : 'anonymous',
     },
-    permissions: [],
   };
 }
 

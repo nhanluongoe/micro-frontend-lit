@@ -20,7 +20,6 @@ const authenticatedContext: ShellContextV1 = {
     user: { id: 'user-123', name: 'Jane Doe', email: 'jane@example.com' },
   },
   auth: { status: 'authenticated' },
-  permissions: [],
 };
 const anonymousContext: ShellContextV1 = {
   ...authenticatedContext,

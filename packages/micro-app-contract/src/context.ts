@@ -16,8 +16,14 @@ export interface ShellContextV1 {
   auth: {
     status: 'authenticated' | 'anonymous';
   };
-  permissions: readonly string[];
 }
+
+/** What a micro-app assumes until the shell says otherwise. */
+export const ANONYMOUS_SHELL_CONTEXT: ShellContextV1 = {
+  contractVersion: SHELL_CONTRACT_VERSION,
+  identity: { user: null },
+  auth: { status: 'anonymous' },
+};
 
 export interface ShellMicroAppElementV1<TAppData = unknown> extends HTMLElement {
   shellContext: ShellContextV1;

@@ -20,14 +20,12 @@ function createShellContext(
       },
     },
     auth: { status: 'authenticated' },
-    permissions: ['profile:read'],
     ...overrides,
   };
 }
 
 async function mountProfile(
   shellContext = createShellContext(),
-  stylesheetOutcome: 'load' | 'error' = 'load',
 ) {
   const element = document.createElement('my-profile');
   element.shellContext = shellContext;
@@ -35,15 +33,6 @@ async function mountProfile(
   await act(async () => {
     document.body.append(element);
     await element.updateComplete;
-
-    const stylesheet = shadowQuery<HTMLLinkElement>(
-      element,
-      'link[rel="stylesheet"]',
-    );
-    stylesheet.dispatchEvent(new Event(stylesheetOutcome));
-
-    await element.updateComplete;
-    await Promise.resolve();
   });
 
   return element;
@@ -98,24 +87,12 @@ describe('<my-profile>', () => {
       createShellContext({
         identity: { user: null },
         auth: { status: 'anonymous' },
-        permissions: [],
       }),
     );
 
     expect(element.shadowRoot?.textContent).toContain(
       'Please sign in to view your profile.',
     );
-  });
-
-  it('reports a stylesheet loading failure without mounting React', async () => {
-    const element = await mountProfile(createShellContext(), 'error');
-
-    expect(shadowQuery<HTMLElement>(element, '[role="alert"]').textContent).toBe(
-      'Unable to load the profile styles.',
-    );
-    expect(
-      element.shadowRoot?.querySelector('#my-profile-root')?.textContent,
-    ).toBe('');
   });
 
   it('mounts React again when the custom element is reconnected', async () => {
@@ -126,7 +103,7 @@ describe('<my-profile>', () => {
     });
 
     expect(
-      element.shadowRoot?.querySelector('#my-profile-root')?.textContent,
+      element.shadowRoot?.querySelector('#react-root')?.textContent,
     ).toBe('');
 
     await act(async () => {
