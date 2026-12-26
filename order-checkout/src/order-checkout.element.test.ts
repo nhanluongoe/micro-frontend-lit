@@ -32,8 +32,13 @@ function appDataWith(...items: CartItemV1[]) {
   return { cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items } };
 }
 
+function mountPoint(element: OrderCheckout): Element | null | undefined {
+  return element.shadowRoot?.querySelector('#order-checkout-root');
+}
+
 function root(element: OrderCheckout): ShadowRoot {
-  const shadowRoot = element.firstElementChild?.shadowRoot;
+  // Angular's shadow root sits inside the one that Lit creates.
+  const shadowRoot = mountPoint(element)?.firstElementChild?.shadowRoot;
 
   if (!shadowRoot) {
     throw new Error('Expected the checkout to be mounted.');
@@ -211,12 +216,12 @@ describe('<order-checkout>', () => {
     const element = await mountCheckout(appDataWith(headphones));
 
     element.remove();
-    expect(element.childElementCount).toBe(0);
+    expect(mountPoint(element)?.childElementCount).toBe(0);
 
     element.appData = appDataWith({ productId: 'monitor-003', quantity: 1 });
     document.body.append(element);
 
     await vi.waitFor(() => expect(text(element)).toContain('4K Monitor'));
-    expect(element.childElementCount).toBe(1);
+    expect(mountPoint(element)?.childElementCount).toBe(1);
   });
 });

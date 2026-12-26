@@ -10,6 +10,7 @@ import {
   type ShellContextV1,
   type ShellMicroAppElementV1,
 } from '@micro-frontend-lit/micro-app-contract';
+import { html, LitElement } from 'lit';
 
 import { CheckoutComponent } from './checkout.component';
 import { MICRO_APP_HOST } from './micro-app-host';
@@ -30,47 +31,71 @@ function getApplication(): Promise<ApplicationRef> {
 }
 
 /**
- * Written by hand instead of with `@angular/elements`. That package reuses this
- * element as the component's host, and an element can only be given a shadow
- * root once, so it would fail when the shell reattaches its cached element.
+ * Lit provides the element and Angular draws inside it. `@angular/elements` is
+ * not used: it would give this element a second shadow root on every mount.
  */
 export class OrderCheckoutElement
-  extends HTMLElement
+  extends LitElement
   implements ShellMicroAppElementV1
 {
-  private currentShellContext = anonymousShellContext;
-  private currentAppData: unknown;
+  static override properties = {
+    shellContext: { attribute: false },
+    appData: { attribute: false },
+  };
+
+  declare shellContext: ShellContextV1;
+  declare appData: unknown;
+
   private component?: ComponentRef<CheckoutComponent>;
 
-  get shellContext(): ShellContextV1 {
-    return this.currentShellContext;
+  constructor() {
+    super();
+    this.shellContext = anonymousShellContext;
+    this.appData = undefined;
   }
 
-  set shellContext(value: ShellContextV1) {
-    this.currentShellContext = value;
-    this.component?.setInput('shellContext', value);
+  override connectedCallback() {
+    super.connectedCallback();
+    void this.mountAngularWhenReady();
   }
 
-  get appData(): unknown {
-    return this.currentAppData;
+  override disconnectedCallback() {
+    // Destroy the component while the cached custom element is disconnected.
+    this.component?.destroy();
+    this.component = undefined;
+    this.renderRoot.querySelector('#order-checkout-root')?.replaceChildren();
+    super.disconnectedCallback();
   }
 
-  set appData(value: unknown) {
-    this.currentAppData = value;
-    this.component?.setInput('appData', value);
+  protected override render() {
+    return html`<div id="order-checkout-root"></div>`;
   }
 
-  async connectedCallback(): Promise<void> {
+  protected override updated() {
+    // Forward host-provided property changes into the Angular component.
+    this.setComponentInputs();
+  }
+
+  private async mountAngularWhenReady() {
     const applicationRef = await getApplication();
+    // Wait for Lit to create the shadow-root container before Angular uses it.
+    await this.updateComplete;
 
     // The shell may have detached or reattached the element during the wait.
     if (!this.isConnected || this.component) {
       return;
     }
 
-    // Each mount gets a new container, and so a new shadow root.
+    const root = this.renderRoot.querySelector('#order-checkout-root');
+
+    if (!(root instanceof HTMLElement)) {
+      throw new Error('Unable to find the Angular mount point.');
+    }
+
+    // Each mount gets a new container, because Angular attaches a shadow root
+    // to it and Lit keeps the outer one when the element is reattached.
     const container = document.createElement('div');
-    this.replaceChildren(container);
+    root.replaceChildren(container);
 
     this.component = createComponent(CheckoutComponent, {
       environmentInjector: applicationRef.injector,
@@ -79,15 +104,13 @@ export class OrderCheckoutElement
         providers: [{ provide: MICRO_APP_HOST, useValue: this }],
       }),
     });
-    this.component.setInput('shellContext', this.currentShellContext);
-    this.component.setInput('appData', this.currentAppData);
+    this.setComponentInputs();
     applicationRef.attachView(this.component.hostView);
   }
 
-  disconnectedCallback(): void {
-    this.component?.destroy();
-    this.component = undefined;
-    this.replaceChildren();
+  private setComponentInputs() {
+    this.component?.setInput('shellContext', this.shellContext);
+    this.component?.setInput('appData', this.appData);
   }
 }
 

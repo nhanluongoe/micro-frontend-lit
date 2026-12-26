@@ -1,6 +1,6 @@
 # micro-frontend-lit
 
-A small example of a micro-frontend architecture. A plain TypeScript **shell** owns the page, the URL, the sign-in state and the shopping cart. It loads independently built **micro-apps** at runtime. Each micro-app is a custom element, built with Lit and React, with Vue or with Angular, and the shell only knows it through a JSON manifest.
+A small example of a micro-frontend architecture. A plain TypeScript **shell** owns the page, the URL, the sign-in state and the shopping cart. It loads independently built **micro-apps** at runtime. Each micro-app is a custom element, built with Lit and React, with Lit and Angular, or with Vue, and the shell only knows it through a JSON manifest.
 
 The demo is a small shop with a product list, a product details page, a cart, a checkout and a profile page.
 
@@ -27,7 +27,7 @@ In `product-list`, `product-details` and `my-profile`, Lit provides the custom e
 
 `shopping-cart` uses neither Lit nor React. Vue can define a custom element itself, with `defineCustomElement`, so one Vue component is the whole micro-app.
 
-`order-checkout` is an Angular component inside a small hand-written custom element. It does not use `@angular/elements`, because that package gives the custom element itself a shadow root on every mount. An element can only have one, so it would fail when the shell reattaches its cached element.
+`order-checkout` uses Lit in the same way, with an **Angular** component mounted into the shadow root. It does not use `@angular/elements`, because that package gives the custom element itself a shadow root on every mount. The element already has one from Lit, and an element can only have one.
 
 The shell depends only on the custom element, so it treats all of them the same way.
 
@@ -116,7 +116,7 @@ These capabilities are enforced:
 
 ### Styles
 
-Each Lit element loads its own stylesheet through a `<link>` in its shadow root, then mounts React once the stylesheet has loaded. The URL is resolved from the module (`import.meta.url`), so it points at the micro-app's server and not the shell's. The loader also resolves `assets.styles` from the manifest, but nothing uses the result.
+Each element around a React app loads its own stylesheet through a `<link>` in its shadow root, then mounts React once the stylesheet has loaded. The URL is resolved from the module (`import.meta.url`), so it points at the micro-app's server and not the shell's. The loader also resolves `assets.styles` from the manifest, but nothing uses the result.
 
 The Vue and Angular apps have no stylesheet file, so their manifests list none. Their CSS is compiled into the JavaScript, and the framework adds it to the shadow root.
 
@@ -303,5 +303,5 @@ An earlier check, before the cart was added, ran on Linux with Node 22.24. It co
 - Product data is hard-coded, and duplicated in `product-list`, `product-details`, `shopping-cart` and `order-checkout`.
 - The shell does not know the products, so it cannot check that a product exists or is in stock. The cart app shows an unknown product by its ID, without a price, and the checkout app will not order it.
 - If nothing listens for a cart event, `dispatchEvent` still returns `true`. An app in a shell without cart support would report success.
-- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 280 to 330 KB before compression, the Angular one is about 300 KB, and the Vue one is about 105 KB.
+- Every micro-app bundles its own framework. Each Lit and React `main.js` is about 280 to 330 KB before compression, the Angular one is about 320 KB, and the Vue one is about 105 KB.
 - Micro-apps run in the same page as the shell, with full access to it. The capability checks catch mistakes but are not a security boundary.

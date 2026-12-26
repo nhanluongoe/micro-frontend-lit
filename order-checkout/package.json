@@ -16,6 +16,7 @@
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@micro-frontend-lit/micro-app-contract": "file:../packages/micro-app-contract",
+    "lit": "^3.3.3",
     "rxjs": "^7.8.2",
     "tslib": "^2.8.1"
   },
