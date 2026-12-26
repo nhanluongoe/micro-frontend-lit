@@ -12,7 +12,10 @@ import {
 } from '@micro-frontend-lit/micro-app-contract';
 import { html, LitElement } from 'lit';
 
-import { CheckoutComponent } from './checkout.component';
+import {
+  CheckoutComponent,
+  type OrderCheckoutAppData,
+} from './checkout.component';
 import { MICRO_APP_HOST } from './micro-app-host';
 
 let application: Promise<ApplicationRef> | undefined;
@@ -29,15 +32,16 @@ function getApplication(): Promise<ApplicationRef> {
  */
 export class OrderCheckoutElement
   extends LitElement
-  implements ShellMicroAppElementV1
+  implements ShellMicroAppElementV1<OrderCheckoutAppData>
 {
   static override properties = {
     shellContext: { attribute: false },
     appData: { attribute: false },
   };
 
+  /** Both set by the shell. */
   declare shellContext: ShellContextV1;
-  declare appData: unknown;
+  declare appData?: OrderCheckoutAppData;
 
   private component?: ComponentRef<CheckoutComponent>;
 

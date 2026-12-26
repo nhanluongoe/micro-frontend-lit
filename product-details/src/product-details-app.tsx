@@ -126,25 +126,3 @@ function AddToCart({ productName, isAuthenticated, onAdd }: AddToCartProps) {
     </div>
   );
 }
-
-interface ProductDetailsErrorProps {
-  message: string;
-  onBack: () => void;
-}
-
-export function ProductDetailsError({
-  message,
-  onBack,
-}: ProductDetailsErrorProps) {
-  return (
-    <section className="product-details" aria-labelledby="product-title">
-      <button className="back-button" type="button" onClick={onBack}>
-        ← Back to products
-      </button>
-      <div className="empty-state" role="alert">
-        <h1 id="product-title">Unable to display product details</h1>
-        <p>{message}</p>
-      </div>
-    </section>
-  );
-}

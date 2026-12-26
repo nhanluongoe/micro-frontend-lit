@@ -1,6 +1,5 @@
 import {
   parseMicroAppManifest,
-  SHELL_CONTRACT_NAME,
   SHELL_CONTRACT_VERSION,
   type MicroAppManifestV1,
 } from '@micro-frontend-lit/micro-app-contract';
@@ -12,11 +11,10 @@ const BUILT_ENTRY = 'main.js';
 const SHELL_ORIGINS = ['http://127.0.0.1:5174', 'http://localhost:5174'];
 
 /** What a micro-app says about itself. The plugin works out the rest. */
-export interface MicroAppOptions
-  extends Pick<
-    MicroAppManifestV1,
-    'id' | 'version' | 'builtWith' | 'capabilities'
-  > {}
+export type MicroAppOptions = Pick<
+  MicroAppManifestV1,
+  'id' | 'version' | 'builtWith' | 'requests'
+>;
 
 /**
  * Makes a Vite project a micro-app: publishes its manifest, and builds it as
@@ -27,12 +25,8 @@ export function microAppPlugin(options: MicroAppOptions): Plugin {
     // Validate here, so that a mistake stops the dev server or the build.
     const manifest = parseMicroAppManifest({
       ...options,
-      manifestVersion: 1,
+      contractVersion: SHELL_CONTRACT_VERSION,
       element: options.id,
-      shellContract: {
-        name: SHELL_CONTRACT_NAME,
-        version: SHELL_CONTRACT_VERSION,
-      },
       entry: `./${entry}`,
     });
     return `${JSON.stringify(manifest, null, 2)}\n`;

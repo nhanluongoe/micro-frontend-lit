@@ -1,16 +1,14 @@
-export const SHELL_CONTRACT_NAME = 'commerce-shell' as const;
-export const SHELL_CONTRACT_VERSION = 1 as const;
-export const MICRO_APP_APP_DATA_CAPABILITY = 'appData' as const;
-
+/** The user, as the shell describes them to micro-apps. */
 export interface ShellUserV1 {
   id: string;
   name: string;
   email: string;
 }
 
+/** What the shell tells every micro-app. */
 export interface ShellContextV1 {
-  contractVersion: typeof SHELL_CONTRACT_VERSION;
   identity: {
+    /** Null when signed out. */
     user: ShellUserV1 | null;
   };
   auth: {
@@ -20,12 +18,13 @@ export interface ShellContextV1 {
 
 /** What a micro-app assumes until the shell says otherwise. */
 export const ANONYMOUS_SHELL_CONTEXT: ShellContextV1 = {
-  contractVersion: SHELL_CONTRACT_VERSION,
   identity: { user: null },
   auth: { status: 'anonymous' },
 };
 
+/** The custom element a micro-app registers. The shell sets both properties. */
 export interface ShellMicroAppElementV1<TAppData = unknown> extends HTMLElement {
   shellContext: ShellContextV1;
+  /** Data for the current route, if the route has any. */
   appData?: TAppData;
 }

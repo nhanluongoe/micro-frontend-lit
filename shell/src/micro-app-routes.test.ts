@@ -1,4 +1,3 @@
-import { COMMERCE_CONTRACT_VERSION } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { describe, expect, it } from 'vitest';
 
 import { createMicroAppRoutes } from './micro-app-routes';
@@ -67,7 +66,7 @@ describe('shell micro-app routes', () => {
       productDetailsRoute.createAppData?.({
         params: { productId: 'headphones-001' },
         url: new URL('https://shell.example.com/products/headphones-001'),
-        cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items: [] },
+        cart: { items: [] },
       }),
     ).toEqual({ productId: 'headphones-001' });
   });

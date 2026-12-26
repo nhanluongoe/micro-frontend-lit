@@ -3,20 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadMicroApp } from './micro-app-loader';
 
 const manifest = {
-  manifestVersion: 1,
+  contractVersion: 1,
   id: 'test-app',
   version: '0.1.0',
   element: 'test-micro-app',
-  shellContract: {
-    name: 'commerce-shell',
-    version: 1,
-  },
   builtWith: ['Lit'],
   entry: './src/main.ts',
-  capabilities: {
-    consumes: ['identity', 'auth'],
-    requests: [],
-  },
+  requests: [],
 };
 
 function createManifestResponse() {

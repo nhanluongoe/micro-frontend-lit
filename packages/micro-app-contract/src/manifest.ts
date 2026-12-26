@@ -1,80 +1,34 @@
-import {
-  SHELL_CONTRACT_NAME,
-  SHELL_CONTRACT_VERSION,
-} from './context.ts';
+/**
+ * Changes when shells and micro-apps stop understanding each other. A manifest
+ * states it, so the shell finds out before it runs any of the app's code.
+ */
+export const SHELL_CONTRACT_VERSION = 1 as const;
 
+/** How a micro-app describes itself, in micro-app-manifest.json. */
 export interface MicroAppManifestV1 {
-  manifestVersion: 1;
+  contractVersion: typeof SHELL_CONTRACT_VERSION;
   id: string;
   version: string;
+  /** The custom element that the module registers. */
   element: string;
-  /** The libraries behind the app. The shell only displays this. */
-  builtWith: string[];
-  shellContract: {
-    name: typeof SHELL_CONTRACT_NAME;
-    version: typeof SHELL_CONTRACT_VERSION;
-  };
   /** The module to import, relative to the manifest. */
   entry: string;
-  capabilities: {
-    consumes: string[];
-    requests: string[];
-  };
+  /** The events the app may send. The shell refuses any others. */
+  requests: string[];
+  /** The libraries behind the app. The shell only displays this. */
+  builtWith: string[];
 }
 
-function expectRecord(value: unknown, path: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error(`Invalid micro-app manifest: ${path} must be an object.`);
-  }
-
-  return value as Record<string, unknown>;
-}
-
-function expectString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error(
-      `Invalid micro-app manifest: ${path} must be a non-empty string.`,
-    );
-  }
-
-  return value;
-}
-
-function expectStringArray(value: unknown, path: string): string[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`Invalid micro-app manifest: ${path} must be an array.`);
-  }
-
-  return value.map((item, index) =>
-    expectString(item, `${path}[${index}]`),
-  );
-}
-
+/** Checks a manifest, which comes from another server, and keeps known fields. */
 export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
-  // Treat remotely fetched manifests as untrusted input and retain only validated fields.
-  const manifest = expectRecord(value, 'root');
+  const manifest = (value ?? {}) as Record<string, unknown>;
 
-  if (manifest.manifestVersion !== 1) {
+  if (manifest.contractVersion !== SHELL_CONTRACT_VERSION) {
     throw new Error(
-      'Unsupported micro-app manifest: manifestVersion must be 1.',
+      `Unsupported micro-app manifest: contractVersion must be ${SHELL_CONTRACT_VERSION}.`,
     );
   }
 
-  const shellContract = expectRecord(manifest.shellContract, 'shellContract');
-
-  if (shellContract.name !== SHELL_CONTRACT_NAME) {
-    throw new Error(
-      `Unsupported shell contract: expected ${SHELL_CONTRACT_NAME}.`,
-    );
-  }
-
-  if (shellContract.version !== SHELL_CONTRACT_VERSION) {
-    throw new Error(
-      `Unsupported shell contract version: expected ${SHELL_CONTRACT_VERSION}.`,
-    );
-  }
-
-  const capabilities = expectRecord(manifest.capabilities, 'capabilities');
   const element = expectString(manifest.element, 'element');
 
   if (!/^[a-z][.0-9_a-z]*-[.0-9_a-z-]+$/u.test(element)) {
@@ -84,25 +38,30 @@ export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
   }
 
   return {
-    manifestVersion: 1,
+    contractVersion: SHELL_CONTRACT_VERSION,
     id: expectString(manifest.id, 'id'),
     version: expectString(manifest.version, 'version'),
     element,
-    builtWith: expectStringArray(manifest.builtWith, 'builtWith'),
-    shellContract: {
-      name: SHELL_CONTRACT_NAME,
-      version: SHELL_CONTRACT_VERSION,
-    },
     entry: expectString(manifest.entry, 'entry'),
-    capabilities: {
-      consumes: expectStringArray(
-        capabilities.consumes,
-        'capabilities.consumes',
-      ),
-      requests: expectStringArray(
-        capabilities.requests,
-        'capabilities.requests',
-      ),
-    },
+    requests: expectStrings(manifest.requests, 'requests'),
+    builtWith: expectStrings(manifest.builtWith, 'builtWith'),
   };
+}
+
+function expectString(value: unknown, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error(
+      `Invalid micro-app manifest: ${field} must be a non-empty string.`,
+    );
+  }
+
+  return value;
+}
+
+function expectStrings(value: unknown, field: string): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid micro-app manifest: ${field} must be an array.`);
+  }
+
+  return value.map((item, index) => expectString(item, `${field}[${index}]`));
 }

@@ -1,4 +1,6 @@
 import angular from '@analogjs/vite-plugin-angular';
+import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
+import { CART_CLEAR_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { microAppPlugin } from '@micro-frontend-lit/vite-plugin-micro-app-manifest';
 import { defineConfig } from 'vite';
 
@@ -10,10 +12,7 @@ export default defineConfig({
       id: 'order-checkout',
       version: packageJson.version,
       builtWith: ['Lit', 'Angular'],
-      capabilities: {
-        consumes: ['appData', 'identity', 'auth'],
-        requests: ['navigation', 'cartClear'],
-      },
+      requests: [MICRO_APP_NAVIGATION_REQUESTED, CART_CLEAR_REQUESTED],
     }),
     angular({
       // Leave "noEmit" out of this file: Angular obeys it and the bundle comes out empty.

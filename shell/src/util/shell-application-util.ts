@@ -1,8 +1,6 @@
-import {
-  MICRO_APP_APP_DATA_CAPABILITY,
-  SHELL_CONTRACT_VERSION,
-  type ShellContextV1,
-  type ShellUserV1,
+import type {
+  ShellContextV1,
+  ShellUserV1,
 } from '@micro-frontend-lit/micro-app-contract';
 import type { LoadedMicroApp } from '@micro-frontend-lit/micro-app-loader';
 
@@ -138,18 +136,6 @@ export function assertRouteCompatibility(
       `Unexpected micro-app manifest: expected ${route.appId}, received ${microApp.manifest.id}.`,
     );
   }
-
-  // Route data crosses the app boundary only when the manifest opts into appData.
-  if (
-    route.createAppData &&
-    !microApp.manifest.capabilities.consumes.includes(
-      MICRO_APP_APP_DATA_CAPABILITY,
-    )
-  ) {
-    throw new Error(
-      `${microApp.manifest.id} does not declare the appData capability.`,
-    );
-  }
 }
 
 export function createMicroAppCard(
@@ -238,7 +224,6 @@ export function createLoadErrorCard(
 
 export function createShellContext(authenticated: boolean): ShellContextV1 {
   return {
-    contractVersion: SHELL_CONTRACT_VERSION,
     identity: {
       user: authenticated ? { ...initialUser } : null,
     },

@@ -7,12 +7,13 @@ import { createCartItemAddRequestEvent } from '@micro-frontend-lit/micro-app-con
 import { html, LitElement, unsafeCSS } from 'lit';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { parseProductDetailsAppData } from './app-data';
 import styles from './main.css?inline';
-import {
-  ProductDetailsApp,
-  ProductDetailsError,
-} from './product-details-app';
+import { ProductDetailsApp } from './product-details-app';
+
+/** The route's data. The shell takes it from the URL. */
+export interface ProductDetailsAppData {
+  productId: string;
+}
 
 /** Lit provides the custom element. React draws everything inside it. */
 export class ProductDetailsElement extends LitElement {
@@ -24,7 +25,7 @@ export class ProductDetailsElement extends LitElement {
 
   /** Both set by the shell. */
   declare shellContext: ShellContextV1;
-  declare appData: unknown;
+  declare appData?: ProductDetailsAppData;
 
   private reactRoot?: Root;
 
@@ -51,30 +52,20 @@ export class ProductDetailsElement extends LitElement {
 
   /** Runs after each property change, and passes the new values on to React. */
   protected override updated() {
-    if (!this.isConnected) {
+    if (!this.isConnected || !this.appData) {
       return;
     }
 
     this.reactRoot ??= createRoot(this.renderRoot.querySelector('#react-root')!);
 
-    try {
-      const { productId } = parseProductDetailsAppData(this.appData);
-      this.reactRoot.render(
-        <ProductDetailsApp
-          productId={productId}
-          shellContext={this.shellContext}
-          onBack={() => this.requestProductListNavigation()}
-          onAddToCart={(id) => this.requestCartItemAdd(id)}
-        />,
-      );
-    } catch (error) {
-      this.reactRoot.render(
-        <ProductDetailsError
-          message={error instanceof Error ? error.message : String(error)}
-          onBack={() => this.requestProductListNavigation()}
-        />,
-      );
-    }
+    this.reactRoot.render(
+      <ProductDetailsApp
+        productId={this.appData.productId}
+        shellContext={this.shellContext}
+        onBack={() => this.requestProductListNavigation()}
+        onAddToCart={(productId) => this.requestCartItemAdd(productId)}
+      />,
+    );
   }
 
   private requestProductListNavigation() {

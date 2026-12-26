@@ -10,10 +10,7 @@ export default defineConfig({
       id: 'my-profile',
       version: packageJson.version,
       builtWith: ['Lit', 'React'],
-      capabilities: {
-        consumes: ['identity', 'auth'],
-        requests: [],
-      },
+      requests: [],
     }),
     react(),
   ],

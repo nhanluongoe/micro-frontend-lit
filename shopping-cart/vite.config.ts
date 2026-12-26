@@ -1,3 +1,5 @@
+import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
+import { CART_ITEM_UPDATE_REQUESTED } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { microAppPlugin } from '@micro-frontend-lit/vite-plugin-micro-app-manifest';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
@@ -10,10 +12,7 @@ export default defineConfig({
       id: 'shopping-cart',
       version: packageJson.version,
       builtWith: ['Vue'],
-      capabilities: {
-        consumes: ['appData'],
-        requests: ['navigation', 'cartItemUpdate'],
-      },
+      requests: [MICRO_APP_NAVIGATION_REQUESTED, CART_ITEM_UPDATE_REQUESTED],
     }),
     // Compile <style> blocks to strings, which Vue adds to the element's shadow root.
     vue({ features: { customElement: true } }),

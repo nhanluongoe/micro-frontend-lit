@@ -1,3 +1,4 @@
+import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
 import { microAppPlugin } from '@micro-frontend-lit/vite-plugin-micro-app-manifest';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -10,10 +11,7 @@ export default defineConfig({
       id: 'product-list',
       version: packageJson.version,
       builtWith: ['Lit', 'React'],
-      capabilities: {
-        consumes: [],
-        requests: ['navigation'],
-      },
+      requests: [MICRO_APP_NAVIGATION_REQUESTED],
     }),
     react(),
   ],

@@ -57,7 +57,6 @@ describe('<product-list>', () => {
 
     expect(listener).toHaveBeenCalledOnce();
     expect(receivedEvents[0].detail).toEqual({
-      contractVersion: 1,
       to: '/products/headphones-001',
     });
     expect(receivedEvents[0].bubbles).toBe(true);

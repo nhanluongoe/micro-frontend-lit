@@ -1,9 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
-import {
-  SHELL_CONTRACT_VERSION,
-  type ShellContextV1,
-} from '@micro-frontend-lit/micro-app-contract';
+import type { ShellContextV1 } from '@micro-frontend-lit/micro-app-contract';
 
 import './main';
 
@@ -11,7 +8,6 @@ function createShellContext(
   overrides: Partial<ShellContextV1> = {},
 ): ShellContextV1 {
   return {
-    contractVersion: SHELL_CONTRACT_VERSION,
     identity: {
       user: {
         id: 'user-123',

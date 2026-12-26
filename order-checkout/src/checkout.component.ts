@@ -21,11 +21,18 @@ import {
   createMicroAppNavigationRequestEvent,
   type ShellContextV1,
 } from '@micro-frontend-lit/micro-app-contract';
-import { createCartClearRequestEvent } from '@micro-frontend-lit/micro-app-contract/commerce';
+import {
+  createCartClearRequestEvent,
+  type CartSnapshotV1,
+} from '@micro-frontend-lit/micro-app-contract/commerce';
 
-import { parseOrderCheckoutAppData } from './app-data';
 import { MICRO_APP_HOST } from './micro-app-host';
 import { findProduct } from './products';
+
+/** The route's data. The shell takes it from its cart. */
+export interface OrderCheckoutAppData {
+  cart: CartSnapshotV1;
+}
 
 interface OrderLine {
   productId: string;
@@ -55,7 +62,7 @@ const notBlank = Validators.pattern(/\S/u);
 })
 export class CheckoutComponent {
   readonly shellContext = input.required<ShellContextV1>();
-  readonly appData = input<unknown>();
+  readonly appData = input<OrderCheckoutAppData>();
 
   private readonly host = inject(MICRO_APP_HOST);
   private readonly injector = inject(Injector);
@@ -74,36 +81,25 @@ export class CheckoutComponent {
 
   protected readonly user = computed(() => this.shellContext().identity.user);
 
-  protected readonly cart = computed(
-    (): { lines: OrderLine[]; error?: string } => {
-      try {
-        const { cart } = parseOrderCheckoutAppData(this.appData());
+  protected readonly lines = computed(() =>
+    (this.appData()?.cart.items ?? []).map(
+      ({ productId, quantity }): OrderLine => {
+        const product = findProduct(productId);
 
         return {
-          lines: cart.items.map(({ productId, quantity }) => {
-            const product = findProduct(productId);
-
-            return {
-              productId,
-              quantity,
-              name: product?.name ?? productId,
-              total: product && (product.priceInCents * quantity) / 100,
-            };
-          }),
+          productId,
+          quantity,
+          name: product?.name ?? productId,
+          total: product && (product.priceInCents * quantity) / 100,
         };
-      } catch (error) {
-        return {
-          lines: [],
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
-    },
+      },
+    ),
   );
   protected readonly total = computed(() =>
-    this.cart().lines.reduce((sum, line) => sum + (line.total ?? 0), 0),
+    this.lines().reduce((sum, line) => sum + (line.total ?? 0), 0),
   );
   protected readonly hasUnknownPrice = computed(() =>
-    this.cart().lines.some((line) => line.total === undefined),
+    this.lines().some((line) => line.total === undefined),
   );
 
   constructor() {
@@ -148,7 +144,7 @@ export class CheckoutComponent {
     // Read the order first: the shell empties the cart while handling the request.
     const order: PlacedOrder = {
       email: this.form.controls.email.value,
-      itemCount: this.cart().lines.reduce((sum, line) => sum + line.quantity, 0),
+      itemCount: this.lines().reduce((sum, line) => sum + line.quantity, 0),
       total: this.total(),
     };
 

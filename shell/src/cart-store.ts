@@ -1,5 +1,4 @@
 import {
-  COMMERCE_CONTRACT_VERSION,
   MAX_CART_ITEM_QUANTITY,
   type CartItemV1,
   type CartSnapshotV1,
@@ -23,7 +22,6 @@ export class CartStore {
   /** Returns a new frozen copy, so a micro-app cannot change the cart through it. */
   createSnapshot(): CartSnapshotV1 {
     return Object.freeze({
-      contractVersion: COMMERCE_CONTRACT_VERSION,
       items: Object.freeze(
         Array.from(this.quantities, ([productId, quantity]) =>
           Object.freeze({ productId, quantity }),

@@ -11,7 +11,7 @@ const options: MicroAppOptions = {
   id: 'example-app',
   version: '1.2.3',
   builtWith: ['Lit'],
-  capabilities: { consumes: [], requests: ['navigation'] },
+  requests: ['micro-app-navigation-requested'],
 };
 
 describe('microAppPlugin', () => {

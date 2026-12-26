@@ -1,7 +1,6 @@
 import { MICRO_APP_NAVIGATION_REQUESTED } from '@micro-frontend-lit/micro-app-contract';
 import {
   CART_ITEM_UPDATE_REQUESTED,
-  COMMERCE_CONTRACT_VERSION,
   type CartItemV1,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,10 +11,12 @@ import './main';
 type ShoppingCart = HTMLElementTagNameMap['shopping-cart'];
 
 function appDataWith(...items: CartItemV1[]) {
-  return { cart: { contractVersion: COMMERCE_CONTRACT_VERSION, items } };
+  return { cart: { items } };
 }
 
-async function mountCart(appData: unknown): Promise<ShoppingCart> {
+async function mountCart(
+  appData: ReturnType<typeof appDataWith>,
+): Promise<ShoppingCart> {
   const element = document.createElement('shopping-cart');
   // The shell also sets properties before it attaches the element.
   element.appData = appData;
@@ -93,7 +94,6 @@ describe('<shopping-cart>', () => {
 
     expect(events.map((event) => event.detail.quantity)).toEqual([3, 1, 0]);
     expect(events[0].detail).toEqual({
-      contractVersion: COMMERCE_CONTRACT_VERSION,
       productId: 'headphones-001',
       quantity: 3,
     });
@@ -174,12 +174,6 @@ describe('<shopping-cart>', () => {
     button(element, 'Checkout').click();
 
     expect(listener.mock.calls[0][0].detail.to).toBe('/checkout');
-  });
-
-  it('shows a safe error for invalid appData', async () => {
-    const element = await mountCart({ cart: 'nope' });
-
-    expect(text(element, '[role="alert"]')).toContain('Invalid cart snapshot');
   });
 
   it('renders the newest appData when the cached element is reattached', async () => {

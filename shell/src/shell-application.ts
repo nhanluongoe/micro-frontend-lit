@@ -1,18 +1,12 @@
 import {
-  MICRO_APP_NAVIGATION_CAPABILITY,
   MICRO_APP_NAVIGATION_REQUESTED,
   parseMicroAppNavigationRequestedDetail,
 } from '@micro-frontend-lit/micro-app-contract';
 import {
-  CART_CLEAR_CAPABILITY,
   CART_CLEAR_REQUESTED,
-  CART_ITEM_ADD_CAPABILITY,
   CART_ITEM_ADD_REQUESTED,
-  CART_ITEM_UPDATE_CAPABILITY,
   CART_ITEM_UPDATE_REQUESTED,
-  parseCartClearRequestedDetail,
-  parseCartItemAddRequestedDetail,
-  parseCartItemUpdateRequestedDetail,
+  parseCartItem,
 } from '@micro-frontend-lit/micro-app-contract/commerce';
 import {
   loadMicroApp,
@@ -53,7 +47,6 @@ interface ShellApplicationOptions {
 }
 
 interface MicroAppRequestHandler {
-  capability: string;
   /** Completes "cannot … while inactive" and "is not allowed to …". */
   action: string;
   /** Throws to reject the request. */
@@ -85,7 +78,6 @@ export class ShellApplication {
     Record<string, MicroAppRequestHandler>
   > = {
     [MICRO_APP_NAVIGATION_REQUESTED]: {
-      capability: MICRO_APP_NAVIGATION_CAPABILITY,
       action: 'request navigation',
       handle: (detail, requestedBy) =>
         this.navigate(
@@ -94,7 +86,6 @@ export class ShellApplication {
         ),
     },
     [CART_ITEM_ADD_REQUESTED]: {
-      capability: CART_ITEM_ADD_CAPABILITY,
       action: 'add cart items',
       handle: (detail) => {
         // Micro-apps may disable their own controls, but the shell owns this rule.
@@ -102,7 +93,7 @@ export class ShellApplication {
           throw new Error('Sign in to add items to the cart.');
         }
 
-        const item = parseCartItemAddRequestedDetail(detail);
+        const item = parseCartItem(detail, 1);
         this.cart.addItem(item);
         this.handleCartChanged(
           `Added ${item.quantity} × ${item.productId} to the cart.`,
@@ -110,10 +101,9 @@ export class ShellApplication {
       },
     },
     [CART_ITEM_UPDATE_REQUESTED]: {
-      capability: CART_ITEM_UPDATE_CAPABILITY,
       action: 'update cart items',
       handle: (detail) => {
-        const item = parseCartItemUpdateRequestedDetail(detail);
+        const item = parseCartItem(detail, 0);
         this.cart.updateItem(item);
         this.handleCartChanged(
           item.quantity === 0
@@ -123,10 +113,8 @@ export class ShellApplication {
       },
     },
     [CART_CLEAR_REQUESTED]: {
-      capability: CART_CLEAR_CAPABILITY,
       action: 'clear the cart',
-      handle: (detail, requestedBy) => {
-        parseCartClearRequestedDetail(detail);
+      handle: (_detail, requestedBy) => {
         this.cart.clear();
         this.handleCartChanged(`The cart was cleared by ${requestedBy}.`);
       },
@@ -164,7 +152,10 @@ export class ShellApplication {
     );
     this.inspector = new ShellInspector(
       getShellElement(this.root, 'shell-inspector'),
-      Object.values(this.requestHandlers),
+      Object.entries(this.requestHandlers).map(([type, { action }]) => ({
+        type,
+        action,
+      })),
     );
   }
 
@@ -489,9 +480,9 @@ export class ShellApplication {
   private handleMicroAppRequest(
     loadedMicroApp: LoadedMicroApp,
     event: Event,
-    { capability, action, handle }: MicroAppRequestHandler,
+    { action, handle }: MicroAppRequestHandler,
   ): void {
-    const { id, capabilities } = loadedMicroApp.manifest;
+    const { id, requests } = loadedMicroApp.manifest;
     const detail = event instanceof CustomEvent ? event.detail : undefined;
     // Record it first, so it appears before anything the shell sends in answer.
     const recordAnswer = this.inspector.logRequest(id, event.type, detail);
@@ -502,7 +493,7 @@ export class ShellApplication {
         throw new Error(`${id} cannot ${action} while inactive.`);
       }
 
-      if (!capabilities.requests.includes(capability)) {
+      if (!requests.includes(event.type)) {
         throw new Error(`${id} is not allowed to ${action}.`);
       }
 

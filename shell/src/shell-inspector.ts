@@ -23,7 +23,7 @@ const MAX_MESSAGES = 30;
 
 /** Something a micro-app can ask the shell to do, if its manifest declares it. */
 export interface InspectedRequest {
-  capability: string;
+  type: string;
   action: string;
 }
 
@@ -134,8 +134,8 @@ export class ShellInspector {
       ),
     );
     this.permissions.replaceChildren(
-      ...this.requests.map(({ capability, action }) => {
-        const isAllowed = manifest.capabilities.requests.includes(capability);
+      ...this.requests.map(({ type, action }) => {
+        const isAllowed = manifest.requests.includes(type);
         const item = document.createElement('li');
         item.className = 'permission';
         item.classList.toggle('permission--allowed', isAllowed);
