@@ -1,167 +1,81 @@
-import {
-  SHELL_CONTRACT_NAME,
-  SHELL_CONTRACT_VERSION,
-  type MicroAppManifestV1,
-} from '@micro-frontend-lit/micro-app-contract';
-import { describe, expect, it, vi } from 'vitest';
-import type { Plugin } from 'vite';
+import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { microAppManifestPlugin } from './micro-app-manifest-plugin';
+import { build, createServer, type InlineConfig } from 'vite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-type HookHandler = (...args: unknown[]) => unknown;
+import { microAppPlugin, type MicroAppOptions } from './micro-app-manifest-plugin';
 
-interface TestResponse {
-  statusCode: number;
-  setHeader: (name: string, value: string) => void;
-  end: (body?: string) => void;
-}
-
-type TestMiddleware = (
-  request: { url?: string },
-  response: TestResponse,
-  next: () => void,
-) => void;
-
-const productionManifest: MicroAppManifestV1 = {
-  manifestVersion: 1,
+const options: MicroAppOptions = {
   id: 'example-app',
   version: '1.2.3',
-  element: 'example-app',
-  shellContract: {
-    name: SHELL_CONTRACT_NAME,
-    version: SHELL_CONTRACT_VERSION,
-  },
-  assets: {
-    javascript: './main.js',
-    styles: ['./main.css'],
-  },
-  capabilities: {
-    consumes: ['identity'],
-    requests: [],
-  },
+  builtWith: ['Lit'],
+  capabilities: { consumes: [], requests: ['navigation'] },
 };
 
-const developmentManifest: MicroAppManifestV1 = {
-  ...productionManifest,
-  assets: {
-    javascript: './src/development.ts',
-    styles: ['./src/main.css'],
-  },
-};
+describe('microAppPlugin', () => {
+  let root: string;
+  let config: InlineConfig;
 
-function getHookHandler(hook: unknown): HookHandler {
-  if (typeof hook === 'function') {
-    return hook as HookHandler;
-  }
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'micro-app-plugin-'));
+    await mkdir(join(root, 'src'));
+    await writeFile(
+      join(root, 'src/main.ts'),
+      'console.log(process.env.NODE_ENV);',
+    );
+    config = {
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [microAppPlugin(options)],
+    };
+  });
 
-  if (hook && typeof hook === 'object') {
-    const handler = (hook as { handler?: unknown }).handler;
+  afterEach(() => rm(root, { recursive: true }));
 
-    if (typeof handler === 'function') {
-      return handler as HookHandler;
+  it('serves a manifest that points at the source, to the shell only', async () => {
+    const server = await createServer({ ...config, server: { port: 5199 } });
+
+    try {
+      await server.listen();
+      const response = await fetch(
+        'http://127.0.0.1:5199/micro-app-manifest.json',
+        { headers: { Origin: 'http://127.0.0.1:5174' } },
+      );
+
+      expect(await response.json()).toMatchObject({
+        id: 'example-app',
+        element: 'example-app',
+        version: '1.2.3',
+        entry: './src/main.ts',
+      });
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
+        'http://127.0.0.1:5174',
+      );
+    } finally {
+      await server.close();
     }
-  }
-
-  throw new Error('Expected the Vite plugin hook to be defined.');
-}
-
-function registerMiddleware(plugin: Plugin): TestMiddleware {
-  let middleware: TestMiddleware | undefined;
-  const server = {
-    middlewares: {
-      use(candidate: TestMiddleware) {
-        middleware = candidate;
-      },
-    },
-  };
-
-  Reflect.apply(getHookHandler(plugin.configureServer), undefined, [server]);
-
-  if (!middleware) {
-    throw new Error('Expected the plugin to register development middleware.');
-  }
-
-  return middleware;
-}
-
-function createResponse(): TestResponse {
-  return {
-    statusCode: 0,
-    setHeader: vi.fn(),
-    end: vi.fn(),
-  };
-}
-
-describe('microAppManifestPlugin', () => {
-  it('serves the development manifest and ignores unrelated requests', () => {
-    const plugin = microAppManifestPlugin({
-      manifest: productionManifest,
-      developmentManifest,
-    });
-    const middleware = registerMiddleware(plugin);
-    const response = createResponse();
-    const next = vi.fn();
-
-    middleware(
-      { url: '/micro-app-manifest.json?cache-bust=1' },
-      response,
-      next,
-    );
-
-    expect(response.statusCode).toBe(200);
-    expect(response.setHeader).toHaveBeenCalledWith(
-      'Content-Type',
-      'application/json; charset=utf-8',
-    );
-    expect(response.setHeader).toHaveBeenCalledWith(
-      'Cache-Control',
-      'no-store',
-    );
-    expect(response.end).toHaveBeenCalledWith(
-      `${JSON.stringify(developmentManifest, null, 2)}\n`,
-    );
-    expect(next).not.toHaveBeenCalled();
-
-    middleware({ url: '/another-resource' }, createResponse(), next);
-    expect(next).toHaveBeenCalledOnce();
   });
 
-  it('emits the production manifest using a configurable file name', () => {
-    const plugin = microAppManifestPlugin({
-      manifest: productionManifest,
-      developmentManifest,
-      fileName: 'manifests/example-app.json',
-    });
-    const emitFile = vi.fn();
+  it('builds one module, with a manifest that points at it', async () => {
+    await build(config);
 
-    Reflect.apply(getHookHandler(plugin.generateBundle), { emitFile }, [
-      {},
-      {},
-      false,
-    ]);
+    const manifest = await readFile(
+      join(root, 'dist/micro-app-manifest.json'),
+      'utf8',
+    );
+    expect(JSON.parse(manifest)).toMatchObject({ entry: './main.js' });
 
-    expect(emitFile).toHaveBeenCalledWith({
-      type: 'asset',
-      fileName: 'manifests/example-app.json',
-      source: `${JSON.stringify(productionManifest, null, 2)}\n`,
-    });
+    const bundle = await readFile(join(root, 'dist/main.js'), 'utf8');
+    expect(bundle).toContain('production');
+    expect(bundle).not.toContain('process.env');
   });
 
-  it('rejects invalid manifests and unsafe file names immediately', () => {
-    expect(() =>
-      microAppManifestPlugin({
-        manifest: {
-          ...productionManifest,
-          manifestVersion: 2,
-        } as unknown as MicroAppManifestV1,
-      }),
-    ).toThrow('manifestVersion must be 1');
-
-    expect(() =>
-      microAppManifestPlugin({
-        manifest: productionManifest,
-        fileName: '../micro-app-manifest.json',
-      }),
-    ).toThrow('Invalid micro-app manifest fileName');
+  it('rejects an invalid manifest immediately', () => {
+    expect(() => microAppPlugin({ ...options, id: 'nohyphen' })).toThrow(
+      'valid custom-element name',
+    );
   });
 });

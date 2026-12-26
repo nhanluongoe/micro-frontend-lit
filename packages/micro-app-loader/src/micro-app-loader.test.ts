@@ -11,10 +11,8 @@ const manifest = {
     name: 'commerce-shell',
     version: 1,
   },
-  assets: {
-    javascript: './src/main.ts',
-    styles: ['./src/main.css'],
-  },
+  builtWith: ['Lit'],
+  entry: './src/main.ts',
   capabilities: {
     consumes: ['identity', 'auth'],
     requests: [],
@@ -68,9 +66,9 @@ describe('loadMicroApp', () => {
     expect(importModule).toHaveBeenCalledWith(
       'https://cdn.example.com/test-app/src/main.ts',
     );
-    expect(loaded.assets.styles).toEqual([
-      'https://cdn.example.com/test-app/src/main.css',
-    ]);
+    expect(loaded.entryUrl).toBe(
+      'https://cdn.example.com/test-app/src/main.ts',
+    );
     expect(loaded.element.localName).toBe('test-micro-app');
   });
 

@@ -52,10 +52,8 @@ function createManifest(
       name: SHELL_CONTRACT_NAME,
       version: SHELL_CONTRACT_VERSION,
     },
-    assets: {
-      javascript: './main.js',
-      styles: ['./main.css'],
-    },
+    builtWith: ['Svelte'],
+    entry: './main.js',
     capabilities: {
       consumes,
       requests,
@@ -67,10 +65,7 @@ function createLoadedMicroApp(manifest: MicroAppManifestV1): LoadedMicroApp {
   return {
     manifest,
     manifestUrl: `https://cdn.example.com/${manifest.id}/manifest.json`,
-    assets: {
-      javascript: `https://cdn.example.com/${manifest.id}/main.js`,
-      styles: [`https://cdn.example.com/${manifest.id}/main.css`],
-    },
+    entryUrl: `https://cdn.example.com/${manifest.id}/main.js`,
     element: document.createElement(manifest.element) as LoadedMicroApp['element'],
   };
 }
@@ -557,7 +552,7 @@ describe('ShellApplication', () => {
       });
 
       expect(slotState('/products')).toBe('In memory');
-      // A manifest without builtWith still works.
+      // A framework the shell does not know still works.
       expect(slotFor('/products/:productId').dataset.framework).toBe('other');
       expect(
         getRoot().querySelector('.micro-app-card .framework-icon'),

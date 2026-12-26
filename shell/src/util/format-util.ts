@@ -41,12 +41,12 @@ export function formatShellContext({ auth, identity }: ShellContextV1): string {
 }
 
 export function formatBuiltWith({ builtWith }: MicroAppManifestV1): string {
-  return builtWith?.join(' + ') || 'Framework not stated';
+  return builtWith.join(' + ');
 }
 
 /** The key that styles.css maps to an owner colour. Unknown frameworks get a neutral one. */
 export function getFrameworkKey({
-  builtWith = [],
+  builtWith,
 }: MicroAppManifestV1): KnownFramework | 'other' {
   const names = builtWith.map((name) => name.toLowerCase());
   return knownFrameworks.find((key) => names.includes(key)) ?? 'other';

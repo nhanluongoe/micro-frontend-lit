@@ -12,10 +12,8 @@ const validManifest = {
     name: 'commerce-shell',
     version: 1,
   },
-  assets: {
-    javascript: './main.js',
-    styles: ['./main.css'],
-  },
+  builtWith: ['Lit', 'React'],
+  entry: './main.js',
   capabilities: {
     consumes: ['identity', 'auth'],
     requests: [],
@@ -27,11 +25,7 @@ describe('micro-app manifest platform contract', () => {
     expect(parseMicroAppManifest(validManifest)).toEqual(validManifest);
   });
 
-  it('keeps an optional list of libraries and rejects a malformed one', () => {
-    const manifest = { ...validManifest, builtWith: ['Lit', 'React'] };
-
-    expect(parseMicroAppManifest(manifest)).toEqual(manifest);
-    expect(parseMicroAppManifest(validManifest)).not.toHaveProperty('builtWith');
+  it('rejects a malformed list of libraries', () => {
     expect(() =>
       parseMicroAppManifest({ ...validManifest, builtWith: 'React' }),
     ).toThrow('builtWith must be an array');

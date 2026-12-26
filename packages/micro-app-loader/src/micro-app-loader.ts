@@ -14,10 +14,7 @@ type ModuleImporter = (url: string) => Promise<unknown>;
 export interface LoadedMicroApp<TAppData = unknown> {
   manifest: MicroAppManifestV1;
   manifestUrl: string;
-  assets: {
-    javascript: string;
-    styles: string[];
-  };
+  entryUrl: string;
   element: ShellMicroAppElementV1<TAppData>;
 }
 
@@ -112,26 +109,18 @@ export async function loadMicroApp(
 
   // Use the final response URL so relative assets survive redirects and nested paths.
   const manifestUrl = response.url || requestedManifestUrl;
-  const assets = {
-    javascript: resolveMicroAppAsset(
-      manifest.assets.javascript,
-      manifestUrl,
-    ),
-    styles: manifest.assets.styles.map((asset) =>
-      resolveMicroAppAsset(asset, manifestUrl),
-    ),
-  };
+  const entryUrl = resolveMicroAppAsset(manifest.entry, manifestUrl);
 
   options.onStage?.('import-module');
   // The remote module must register the manifest element with customElements.define().
-  await importModule(assets.javascript);
+  await importModule(entryUrl);
   // Wait for registration so creation returns the upgraded custom-element class.
   await waitForCustomElement(registry, manifest.element, timeoutMs);
 
   return {
     manifest,
     manifestUrl,
-    assets,
+    entryUrl,
     // Create only after registration so the shell receives the upgraded instance.
     element: document.createElement(
       manifest.element,

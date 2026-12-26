@@ -63,7 +63,7 @@ const stages: Readonly<Record<ActivationStage, StageDescription>> = {
     label: 'Import the module',
     worker: 'app',
     describe: ({ app }) =>
-      app ? new URL(app.assets.javascript).pathname : '',
+      app ? new URL(app.entryUrl).pathname : '',
   },
   'mount-element': {
     label: 'Mount the element',

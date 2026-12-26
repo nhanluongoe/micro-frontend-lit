@@ -1,9 +1,6 @@
+// React's hot reload needs this first. It is empty in a build.
+import '@vitejs/plugin-react/preamble';
+
 import { ProductListElement } from './product-list.element';
-import { MICRO_APP_ELEMENT } from './micro-app-manifest';
 
-// Guard against duplicate registration during HMR or repeated host imports.
-if (!customElements.get(MICRO_APP_ELEMENT)) {
-  customElements.define(MICRO_APP_ELEMENT, ProductListElement);
-}
-
-export { ProductListElement } from './product-list.element';
+customElements.define('product-list', ProductListElement);

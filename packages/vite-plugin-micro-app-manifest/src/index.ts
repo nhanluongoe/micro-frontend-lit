@@ -1,4 +1,4 @@
 export {
-  microAppManifestPlugin,
-  type MicroAppManifestPluginOptions,
+  microAppPlugin,
+  type MicroAppOptions,
 } from './micro-app-manifest-plugin.ts';

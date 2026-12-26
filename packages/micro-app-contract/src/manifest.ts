@@ -8,16 +8,14 @@ export interface MicroAppManifestV1 {
   id: string;
   version: string;
   element: string;
-  /** Names of the libraries behind the app. Descriptive only: shells may display it. */
-  builtWith?: string[];
+  /** The libraries behind the app. The shell only displays this. */
+  builtWith: string[];
   shellContract: {
     name: typeof SHELL_CONTRACT_NAME;
     version: typeof SHELL_CONTRACT_VERSION;
   };
-  assets: {
-    javascript: string;
-    styles: string[];
-  };
+  /** The module to import, relative to the manifest. */
+  entry: string;
   capabilities: {
     consumes: string[];
     requests: string[];
@@ -76,7 +74,6 @@ export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
     );
   }
 
-  const assets = expectRecord(manifest.assets, 'assets');
   const capabilities = expectRecord(manifest.capabilities, 'capabilities');
   const element = expectString(manifest.element, 'element');
 
@@ -91,18 +88,12 @@ export function parseMicroAppManifest(value: unknown): MicroAppManifestV1 {
     id: expectString(manifest.id, 'id'),
     version: expectString(manifest.version, 'version'),
     element,
-    // Optional, so manifests written before this field stay valid.
-    ...(manifest.builtWith === undefined
-      ? {}
-      : { builtWith: expectStringArray(manifest.builtWith, 'builtWith') }),
+    builtWith: expectStringArray(manifest.builtWith, 'builtWith'),
     shellContract: {
       name: SHELL_CONTRACT_NAME,
       version: SHELL_CONTRACT_VERSION,
     },
-    assets: {
-      javascript: expectString(assets.javascript, 'assets.javascript'),
-      styles: expectStringArray(assets.styles, 'assets.styles'),
-    },
+    entry: expectString(manifest.entry, 'entry'),
     capabilities: {
       consumes: expectStringArray(
         capabilities.consumes,
