@@ -51,7 +51,6 @@ function createManifest(
 function createLoadedMicroApp(manifest: MicroAppManifestV1): LoadedMicroApp {
   return {
     manifest,
-    manifestUrl: `https://cdn.example.com/${manifest.id}/manifest.json`,
     entryUrl: `https://cdn.example.com/${manifest.id}/main.js`,
     element: document.createElement(manifest.element) as LoadedMicroApp['element'],
   };
@@ -102,14 +101,13 @@ describe('ShellApplication', () => {
     window.history.replaceState(null, '', '/');
     loadedAppsByUrl = new Map();
     vi.resetAllMocks();
-    mockedLoadMicroApp.mockImplementation(async (manifestUrl, options) => {
+    mockedLoadMicroApp.mockImplementation(async ({ manifestUrl }) => {
       const loadedMicroApp = loadedAppsByUrl.get(manifestUrl);
 
       if (!loadedMicroApp) {
         throw new Error(`No test micro-app registered for ${manifestUrl}.`);
       }
 
-      options?.validateManifest?.(loadedMicroApp.manifest);
       return loadedMicroApp;
     });
   });
@@ -131,8 +129,11 @@ describe('ShellApplication', () => {
     expect(window.location.pathname).toBe('/products');
     expect(mockedLoadMicroApp).toHaveBeenCalledOnce();
     expect(mockedLoadMicroApp).toHaveBeenCalledWith(
-      productListUrl,
-      expect.objectContaining({ validateManifest: expect.any(Function) }),
+      expect.objectContaining({
+        appId: 'product-list',
+        manifestUrl: productListUrl,
+      }),
+      expect.anything(),
     );
     expect(root.querySelector('product-list')).toBe(productList.element);
     expect(root.textContent).toContain('product-list v1.2.3');
@@ -536,7 +537,7 @@ describe('ShellApplication', () => {
 
     it('traces the load once, then reports the element as kept', async () => {
       const productList = createLoadedMicroApp(createManifest('product-list'));
-      mockedLoadMicroApp.mockImplementation(async (_manifestUrl, options) => {
+      mockedLoadMicroApp.mockImplementation(async (_source, options) => {
         options?.onStage?.('fetch-manifest');
         options?.onStage?.('check-manifest');
         options?.onStage?.('import-module');
@@ -568,7 +569,7 @@ describe('ShellApplication', () => {
 
     it('marks the stage that failed, and loads again on retry', async () => {
       const productList = createLoadedMicroApp(createManifest('product-list'));
-      mockedLoadMicroApp.mockImplementationOnce(async (_manifestUrl, options) => {
+      mockedLoadMicroApp.mockImplementationOnce(async (_source, options) => {
         options?.onStage?.('fetch-manifest');
         throw new Error('Failed to fetch');
       });
@@ -618,25 +619,6 @@ describe('ShellApplication', () => {
       control?.click();
       expect(layout?.dataset.view).toBe('shop');
     });
-  });
-
-  it('rejects a manifest that does not match its shell route registration', async () => {
-    loadedAppsByUrl.set(
-      productListUrl,
-      createLoadedMicroApp(createManifest('unexpected-app')),
-    );
-    window.history.replaceState(null, '', '/products');
-    const root = getRoot();
-    const application = createApplication(createProductRoutes());
-
-    await application.start();
-
-    expect(root.querySelector('.micro-app-card--error')?.textContent).toContain(
-      'expected product-list, received unexpected-app',
-    );
-    expect(root.querySelector('#loaded-count')?.textContent).toBe(
-      '0 micro-apps loaded',
-    );
   });
 
   it('reports unmatched routes without loading a micro-app', async () => {

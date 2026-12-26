@@ -4,18 +4,17 @@ import {
   type ShellMicroAppElementV1,
 } from '@micro-frontend-lit/micro-app-contract';
 
-type Fetcher = (
-  input: RequestInfo | URL,
-  init?: RequestInit,
-) => Promise<Response>;
-
-type ModuleImporter = (url: string) => Promise<unknown>;
-
-export interface LoadedMicroApp<TAppData = unknown> {
-  manifest: MicroAppManifestV1;
+/** Where to find a micro-app, and who it should turn out to be. */
+export interface MicroAppSource {
+  appId: string;
   manifestUrl: string;
+}
+
+export interface LoadedMicroApp {
+  manifest: MicroAppManifestV1;
+  /** The address its code came from. */
   entryUrl: string;
-  element: ShellMicroAppElementV1<TAppData>;
+  element: ShellMicroAppElementV1;
 }
 
 export type MicroAppLoadStage =
@@ -24,77 +23,22 @@ export type MicroAppLoadStage =
   | 'import-module';
 
 export interface LoadMicroAppOptions {
-  fetcher?: Fetcher;
-  importModule?: ModuleImporter;
-  /** Called as each stage begins. A failed load stops in the last stage reported. */
+  /** Called as each stage begins. A failed load stops in the last one. */
   onStage?: (stage: MicroAppLoadStage) => void;
-  registry?: CustomElementRegistry;
-  timeoutMs?: number;
-  validateManifest?: (manifest: MicroAppManifestV1) => void;
+  /** Tests replace this, because they have no server to import from. */
+  importModule?: (url: string) => Promise<unknown>;
 }
 
-const importRemoteModule: ModuleImporter = (url) =>
-  import(/* @vite-ignore */ url);
-
-export function resolveMicroAppAsset(
-  assetPath: string,
-  manifestUrl: string,
-): string {
-  const assetUrl = new URL(assetPath, manifestUrl);
-
-  // Reject non-network protocols before an asset reaches dynamic import or the DOM.
-  if (assetUrl.protocol !== 'http:' && assetUrl.protocol !== 'https:') {
-    throw new Error(
-      `Unsupported micro-app asset protocol: ${assetUrl.protocol}`,
-    );
-  }
-
-  return assetUrl.href;
-}
-
-async function waitForCustomElement(
-  registry: CustomElementRegistry,
-  elementName: string,
-  timeoutMs: number,
-) {
-  if (registry.get(elementName)) {
-    return;
-  }
-
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-
-  try {
-    await Promise.race([
-      registry.whenDefined(elementName),
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => {
-          reject(
-            new Error(
-              `Micro-app did not register <${elementName}> within ${timeoutMs}ms.`,
-            ),
-          );
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
+/** Turns the address of a manifest into an element that is ready to attach. */
 export async function loadMicroApp(
-  requestedManifestUrl: string,
-  options: LoadMicroAppOptions = {},
+  { appId, manifestUrl }: MicroAppSource,
+  {
+    onStage,
+    importModule = (url) => import(/* @vite-ignore */ url),
+  }: LoadMicroAppOptions = {},
 ): Promise<LoadedMicroApp> {
-  const fetcher = options.fetcher ?? globalThis.fetch.bind(globalThis);
-  const importModule = options.importModule ?? importRemoteModule;
-  const registry = options.registry ?? globalThis.customElements;
-  const timeoutMs = options.timeoutMs ?? 5_000;
-
-  options.onStage?.('fetch-manifest');
-  const response = await fetcher(requestedManifestUrl, {
-    headers: { Accept: 'application/json' },
-    cache: 'no-store',
-  });
+  onStage?.('fetch-manifest');
+  const response = await fetch(manifestUrl, { cache: 'no-store' });
 
   if (!response.ok) {
     throw new Error(
@@ -102,28 +46,30 @@ export async function loadMicroApp(
     );
   }
 
-  const manifestSource: unknown = await response.json();
-  options.onStage?.('check-manifest');
-  const manifest = parseMicroAppManifest(manifestSource);
-  options.validateManifest?.(manifest);
+  const source: unknown = await response.json();
 
-  // Use the final response URL so relative assets survive redirects and nested paths.
-  const manifestUrl = response.url || requestedManifestUrl;
-  const entryUrl = resolveMicroAppAsset(manifest.entry, manifestUrl);
+  // Both checks come before any of the micro-app's code runs.
+  onStage?.('check-manifest');
+  const manifest = parseMicroAppManifest(source);
 
-  options.onStage?.('import-module');
-  // The remote module must register the manifest element with customElements.define().
+  if (manifest.id !== appId) {
+    throw new Error(
+      `Unexpected micro-app manifest: expected ${appId}, received ${manifest.id}.`,
+    );
+  }
+
+  // The module registers its custom element as it runs.
+  onStage?.('import-module');
+  const entryUrl = new URL(manifest.entry, response.url).href;
   await importModule(entryUrl);
-  // Wait for registration so creation returns the upgraded custom-element class.
-  await waitForCustomElement(registry, manifest.element, timeoutMs);
+
+  if (!customElements.get(manifest.element)) {
+    throw new Error(`${appId} did not register <${manifest.element}>.`);
+  }
 
   return {
     manifest,
-    manifestUrl,
     entryUrl,
-    // Create only after registration so the shell receives the upgraded instance.
-    element: document.createElement(
-      manifest.element,
-    ) as ShellMicroAppElementV1,
+    element: document.createElement(manifest.element) as ShellMicroAppElementV1,
   };
 }

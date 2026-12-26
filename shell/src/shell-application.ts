@@ -30,7 +30,6 @@ import {
   formatValue,
 } from './util/format-util';
 import {
-  assertRouteCompatibility,
   createLoadErrorCard,
   createLoadingCard,
   createMicroAppCard,
@@ -349,27 +348,22 @@ export class ShellApplication {
     const loadedMicroApp = this.loadedApps.get(route.appId);
 
     if (loadedMicroApp) {
-      assertRouteCompatibility(route, loadedMicroApp);
       return loadedMicroApp;
     }
 
     const pendingMicroApp = this.pendingApps.get(route.appId);
 
     if (pendingMicroApp) {
-      const pendingResult = await pendingMicroApp.result;
-      assertRouteCompatibility(route, pendingResult);
-      return pendingResult;
+      return pendingMicroApp.result;
     }
 
     this.routeMap.setAppState(route.appId, 'loading');
 
-    const load = loadMicroApp(route.manifestUrl, {
+    const load = loadMicroApp(route, {
       onStage: (stage) => {
         trace.begin(stage);
         this.inspector.refreshTrace(trace);
       },
-      validateManifest: (manifest) =>
-        assertRouteCompatibility(route, { manifest }),
     })
       .then((microApp) => {
         trace.end();

@@ -127,21 +127,10 @@ export function getShellNavigationDestination(
     : undefined;
 }
 
-export function assertRouteCompatibility(
-  route: MicroAppRoute,
-  microApp: Pick<LoadedMicroApp, 'manifest'>,
-): void {
-  if (microApp.manifest.id !== route.appId) {
-    throw new Error(
-      `Unexpected micro-app manifest: expected ${route.appId}, received ${microApp.manifest.id}.`,
-    );
-  }
-}
-
 export function createMicroAppCard(
   loadedMicroApp: LoadedMicroApp,
 ): HTMLElement {
-  const { manifest, manifestUrl, element } = loadedMicroApp;
+  const { manifest, entryUrl, element } = loadedMicroApp;
   const section = document.createElement('section');
   section.className = 'micro-app-card';
   section.dataset.microAppId = manifest.id;
@@ -153,7 +142,7 @@ export function createMicroAppCard(
     createFrameworkIcon(manifest) ?? '',
     createTextElement('strong', `${manifest.id} v${manifest.version}`),
     createTextElement('span', formatBuiltWith(manifest)),
-    createTextElement('span', getHost(manifestUrl)),
+    createTextElement('span', getHost(entryUrl)),
   );
 
   // Build the card while detached so the shell can connect the complete subtree at once.
